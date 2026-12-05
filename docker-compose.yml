@@ -112,14 +112,17 @@ services:
     restart: unless-stopped
     logging: *logging
     depends_on: [api, web, admin]
+    # Behind another reverse proxy (shared server): CADDY_HTTP_BIND=127.0.0.1:8300,
+    # CADDY_HTTPS_BIND=127.0.0.1:8301, CADDY_SITE_SCHEME=http:// — TLS is then done by that proxy.
     ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
+      - "${CADDY_HTTP_BIND:-80}:80"
+      - "${CADDY_HTTPS_BIND:-443}:443"
+      - "${CADDY_HTTPS_BIND:-443}:443/udp"
     environment:
       DOMAIN: ${DOMAIN}
       ADMIN_DOMAIN: ${ADMIN_DOMAIN}
       ACME_EMAIL: ${ACME_EMAIL:-}
+      CADDY_SITE_SCHEME: ${CADDY_SITE_SCHEME:-}
     volumes:
       - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
       - caddy_data:/data

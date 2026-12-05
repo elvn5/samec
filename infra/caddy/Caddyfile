@@ -1,5 +1,9 @@
 {
-	email {$ACME_EMAIL}
+	email {$ACME_EMAIL:admin@localhost}
+	servers {
+		# Accept X-Forwarded-* from an outer proxy on the same host/network (e.g. a shared nginx).
+		trusted_proxies static private_ranges
+	}
 }
 
 (common) {
@@ -20,7 +24,7 @@
 	}
 }
 
-{$DOMAIN} {
+{$CADDY_SITE_SCHEME}{$DOMAIN} {
 	import common
 	header X-Frame-Options "SAMEORIGIN"
 	handle {
@@ -28,7 +32,7 @@
 	}
 }
 
-{$ADMIN_DOMAIN} {
+{$CADDY_SITE_SCHEME}{$ADMIN_DOMAIN} {
 	import common
 	header {
 		X-Frame-Options "DENY"
