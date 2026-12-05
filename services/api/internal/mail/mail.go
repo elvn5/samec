@@ -49,7 +49,11 @@ func New(cfg config.SMTP, log *slog.Logger) (Mailer, error) {
 type LogMailer struct{ log *slog.Logger }
 
 func (l LogMailer) Send(_ context.Context, m Message) error {
-	l.log.Info("email (not sent, SMTP disabled)", "to", m.To, "subject", m.Subject, "text", m.Text)
+	log := l.log
+	if log == nil {
+		log = slog.Default()
+	}
+	log.Info("email (not sent, SMTP disabled)", "to", m.To, "subject", m.Subject, "text", m.Text)
 	return nil
 }
 

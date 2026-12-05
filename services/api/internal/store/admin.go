@@ -26,7 +26,7 @@ func NewAdmin(pool *pgxpool.Pool) *Admin { return &Admin{pool: pool} }
 
 var (
 	hiddenTables  = map[string]bool{"schema_migrations": true}
-	hiddenColumns = map[string]bool{"password_hash": true, "token_hash": true}
+	hiddenColumns = map[string]bool{"password_hash": true, "token_hash": true, "refresh_token_hash": true, "previous_token_hash": true}
 	// Managed by the database (defaults/triggers); not editable from the panel.
 	readOnlyColumns = map[string]bool{"id": true, "created_at": true, "updated_at": true}
 )

@@ -73,7 +73,11 @@ func (s *Server) changePassword(c *gin.Context) {
 		s.storeErr(c, err)
 		return
 	}
-	s.notifyTelegramAsync(u.TelegramChatID, "🔐 Your password was changed.")
+	// Keep this device signed in, sign out all the others.
+	if _, err := s.store.RevokeUserSessions(c.Request.Context(), u.ID, c.GetString(ctxSessionID)); err != nil {
+		s.log.Error("revoke sessions after password change", "err", err)
+	}
+	s.notifyTelegramAsync(u.TelegramChatID, "🔐 Your password was changed. Other devices were signed out.")
 	c.JSON(http.StatusOK, gin.H{"status": "password updated"})
 }
 
@@ -104,6 +108,33 @@ func (s *Server) unlinkTelegram(c *gin.Context) {
 	c.Status(http.StatusNoContent)
 }
 
+// ---- sessions ----
+
+func (s *Server) listSessions(c *gin.Context) {
+	list, err := s.store.ListSessions(c.Request.Context(), c.GetString(ctxUserID), c.GetString(ctxSessionID))
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, list)
+}
+
+func (s *Server) revokeSession(c *gin.Context) {
+	if err := s.store.RevokeSession(c.Request.Context(), c.GetString(ctxUserID), c.Param("id")); err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
+func (s *Server) revokeOtherSessions(c *gin.Context) {
+	if _, err := s.store.RevokeUserSessions(c.Request.Context(), c.GetString(ctxUserID), c.GetString(ctxSessionID)); err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
+}
+
 // ---- notes ----
 
 type noteReq struct {
@@ -112,11 +143,11 @@ type noteReq struct {
 }
 
 func (s *Server) listNotes(c *gin.Context) {
-	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "100"))
-	if limit < 1 || limit > 500 {
+	limit, err := strconv.ParseInt(c.DefaultQuery("limit", "100"), 10, 32)
+	if err != nil || limit < 1 || limit > 500 {
 		limit = 100
 	}
-	notes, err := s.store.ListNotes(c.Request.Context(), c.GetString(ctxUserID), limit)
+	notes, err := s.store.ListNotes(c.Request.Context(), c.GetString(ctxUserID), int32(limit))
 	if err != nil {
 		s.storeErr(c, err)
 		return

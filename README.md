@@ -118,6 +118,17 @@ cd iosApp && xcodegen && open iosApp.xcodeproj   # iOS, API по умолчан�
 | var | `APP_URL` | `https://staging.example.com` / `https://example.com` (smoke test и URL API для APK) |
 | secret (prod, опц.) | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | подпись release APK |
 
+### Сервер, где 80/443 уже занял nginx (текущий staging)
+
+Staging живёт на общем сервере `131.222.133.200` рядом с другими проектами:
+
+* каталог `/opt/samec-staging`, compose-проект `samec-staging`, секреты в `/opt/samec-staging/.env` (сгенерированы на сервере);
+* Caddy стека слушает только `127.0.0.1:8300` (`CADDY_HTTP_BIND`, `CADDY_SITE_SCHEME=http://`);
+* TLS делает общий nginx: `/etc/nginx/conf.d/samec-staging.conf`, сертификат certbot `samec-staging` (продлевается `certbot.timer`, после продления — reload nginx);
+* адреса: https://131.222.133.200.sslip.io и https://admin.131.222.133.200.sslip.io.
+
+Пароль админа: `ssh root@131.222.133.200 "grep ^ADMIN_ /opt/samec-staging/.env"`.
+
 Образы публикуются в GHCR (`ghcr.io/<owner>/<repo>/{api,bot,web,admin,backup}`); сервер логинится одноразовым `GITHUB_TOKEN` во время деплоя.
 
 ## Бэкапы

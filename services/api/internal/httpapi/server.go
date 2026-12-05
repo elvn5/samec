@@ -17,6 +17,7 @@ import (
 	"samec/api/internal/mail"
 	"samec/api/internal/notify"
 	"samec/api/internal/store"
+	"samec/api/openapi"
 )
 
 type Server struct {
@@ -63,10 +64,13 @@ func (s *Server) Router() *gin.Engine {
 
 	v1 := r.Group("/api/v1")
 	v1.GET("/health", s.ready)
+	v1.GET("/openapi.yaml", func(c *gin.Context) { c.Data(http.StatusOK, "application/yaml", openapi.Spec) })
 
 	authG := v1.Group("/auth", s.rateLimit())
 	authG.POST("/register", s.register)
 	authG.POST("/login", s.login)
+	authG.POST("/refresh", s.refresh)
+	authG.POST("/logout", s.requireAuth(), s.logout)
 	authG.POST("/verify-email", s.verifyEmail)
 	authG.POST("/resend-verification", s.requireAuth(), s.resendVerification)
 	authG.POST("/forgot-password", s.forgotPassword)
@@ -76,6 +80,9 @@ func (s *Server) Router() *gin.Engine {
 	me.GET("", s.getMe)
 	me.PATCH("", s.updateMe)
 	me.POST("/password", s.changePassword)
+	me.GET("/sessions", s.listSessions)
+	me.DELETE("/sessions", s.revokeOtherSessions)
+	me.DELETE("/sessions/:id", s.revokeSession)
 	me.POST("/telegram", s.createTelegramLink)
 	me.DELETE("/telegram", s.unlinkTelegram)
 
@@ -166,8 +173,9 @@ func (s *Server) notifyTelegramAsync(chatID *int64, text string) {
 // ---- middleware ----
 
 const (
-	ctxUserID = "uid"
-	ctxRole   = "role"
+	ctxUserID    = "uid"
+	ctxRole      = "role"
+	ctxSessionID = "sid"
 )
 
 func (s *Server) requireAuth() gin.HandlerFunc {
@@ -183,8 +191,19 @@ func (s *Server) requireAuth() gin.HandlerFunc {
 			fail(c, http.StatusUnauthorized, "invalid or expired token")
 			return
 		}
+		// One indexed lookup per request makes logout / revocation effective immediately.
+		active, err := s.store.SessionActive(c.Request.Context(), claims.SessionID, claims.Subject)
+		if err != nil {
+			s.storeErr(c, err)
+			return
+		}
+		if !active {
+			fail(c, http.StatusUnauthorized, "session expired or revoked")
+			return
+		}
 		c.Set(ctxUserID, claims.Subject)
 		c.Set(ctxRole, claims.Role)
+		c.Set(ctxSessionID, claims.SessionID)
 		c.Next()
 	}
 }

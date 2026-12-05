@@ -1,0 +1,732 @@
+openapi: 3.1.0
+info:
+  title: Samec API
+  version: 1.0.0
+  description: |
+    Public REST API (`/api/v1`) used by the web app, the admin panel and the mobile apps,
+    plus service-to-service endpoints (`/internal`) used by the Telegram bot.
+
+    Authentication: short-lived JWT access token in `Authorization: Bearer <token>`;
+    renew it with a rotating refresh token at `POST /api/v1/auth/refresh`.
+    This file is the contract: the API has a test that every route is documented here,
+    and the Angular types are generated from it (`npm run gen:api` in `web/`).
+servers:
+  - url: /
+tags:
+  - name: auth
+  - name: me
+  - name: notes
+  - name: admin
+  - name: internal
+    description: Bot → API. Not exposed by Caddy. Requires `X-Service-Token`.
+  - name: system
+
+security:
+  - bearer: []
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: healthz
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/StatusOk" }
+  /readyz:
+    get:
+      tags: [system]
+      operationId: readyz
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/StatusOk" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/health:
+    get:
+      tags: [system]
+      operationId: health
+      security: []
+      responses:
+        "200": { $ref: "#/components/responses/StatusOk" }
+        "503": { $ref: "#/components/responses/Error" }
+  /api/v1/openapi.yaml:
+    get:
+      tags: [system]
+      operationId: openapiSpec
+      summary: This document
+      security: []
+      responses:
+        "200":
+          description: OpenAPI document
+          content:
+            application/yaml:
+              schema: { type: string }
+
+  # ---------------- auth ----------------
+  /api/v1/auth/register:
+    post:
+      tags: [auth]
+      operationId: register
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RegisterRequest" }
+      responses:
+        "201": { $ref: "#/components/responses/Auth" }
+        "400": { $ref: "#/components/responses/Error" }
+        "409": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/login:
+    post:
+      tags: [auth]
+      operationId: login
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/LoginRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Auth" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/refresh:
+    post:
+      tags: [auth]
+      operationId: refresh
+      summary: Exchange a refresh token for a new token pair
+      description: |
+        Refresh tokens rotate: the presented token is invalidated and a new one is returned.
+        Presenting an already-rotated token is treated as theft and revokes the whole session.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/RefreshRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/Auth" }
+        "401": { $ref: "#/components/responses/Error" }
+        "429": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/logout:
+    post:
+      tags: [auth]
+      operationId: logout
+      summary: Revoke the current session
+      responses:
+        "204": { description: Logged out }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/verify-email:
+    post:
+      tags: [auth]
+      operationId: verifyEmail
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TokenRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOk" }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/resend-verification:
+    post:
+      tags: [auth]
+      operationId: resendVerification
+      responses:
+        "202": { description: Accepted }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/forgot-password:
+    post:
+      tags: [auth]
+      operationId: forgotPassword
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ForgotPasswordRequest" }
+      responses:
+        "202": { description: Accepted (always, to not reveal registered emails) }
+        "400": { $ref: "#/components/responses/Error" }
+  /api/v1/auth/reset-password:
+    post:
+      tags: [auth]
+      operationId: resetPassword
+      description: Sets a new password and revokes all sessions of the user.
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ResetPasswordRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOk" }
+        "400": { $ref: "#/components/responses/Error" }
+
+  # ---------------- me ----------------
+  /api/v1/me:
+    get:
+      tags: [me]
+      operationId: getMe
+      responses:
+        "200":
+          description: Current user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [me]
+      operationId: updateMe
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/UpdateMeRequest" }
+      responses:
+        "200":
+          description: Updated user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/me/password:
+    post:
+      tags: [me]
+      operationId: changePassword
+      description: Changes the password and revokes all other sessions.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/ChangePasswordRequest" }
+      responses:
+        "200": { $ref: "#/components/responses/StatusOk" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/me/sessions:
+    get:
+      tags: [me]
+      operationId: listSessions
+      responses:
+        "200":
+          description: Active sessions, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Session" }
+        "401": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      operationId: revokeOtherSessions
+      summary: Sign out everywhere except this device
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/me/sessions/{id}:
+    delete:
+      tags: [me]
+      operationId: revokeSession
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      responses:
+        "204": { description: Revoked }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/me/telegram:
+    post:
+      tags: [me]
+      operationId: createTelegramLink
+      responses:
+        "200":
+          description: One-time link code
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/TelegramLink" }
+        "401": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [me]
+      operationId: unlinkTelegram
+      responses:
+        "204": { description: Unlinked }
+        "401": { $ref: "#/components/responses/Error" }
+
+  # ---------------- notes ----------------
+  /api/v1/notes:
+    get:
+      tags: [notes]
+      operationId: listNotes
+      parameters:
+        - name: limit
+          in: query
+          schema: { type: integer, minimum: 1, maximum: 500, default: 100 }
+      responses:
+        "200":
+          description: Notes, newest first
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/Note" }
+        "401": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [notes]
+      operationId: createNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/notes/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Id" }
+    put:
+      tags: [notes]
+      operationId: updateNote
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NoteRequest" }
+      responses:
+        "200":
+          description: Updated
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Note" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [notes]
+      operationId: deleteNote
+      responses:
+        "204": { description: Deleted }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+
+  # ---------------- admin ----------------
+  /api/v1/admin/stats:
+    get:
+      tags: [admin]
+      operationId: adminStats
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stats" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/tables:
+    get:
+      tags: [admin]
+      operationId: adminTables
+      responses:
+        "200":
+          description: Browsable tables
+          content:
+            application/json:
+              schema:
+                type: array
+                items: { $ref: "#/components/schemas/AdminTable" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/tables/{table}:
+    get:
+      tags: [admin]
+      operationId: adminTable
+      parameters:
+        - { $ref: "#/components/parameters/Table" }
+      responses:
+        "200":
+          description: Table metadata
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/AdminTable" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/tables/{table}/rows:
+    parameters:
+      - { $ref: "#/components/parameters/Table" }
+    get:
+      tags: [admin]
+      operationId: adminRows
+      parameters:
+        - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
+        - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
+        - { name: sort, in: query, schema: { type: string } }
+        - { name: order, in: query, schema: { type: string, enum: [asc, desc] } }
+        - { name: q, in: query, description: Case-insensitive substring over visible columns, schema: { type: string } }
+      responses:
+        "200":
+          description: Page of rows
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/RowsPage" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    post:
+      tags: [admin]
+      operationId: adminInsert
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Row" }
+      responses:
+        "201":
+          description: Created row
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Row" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/tables/{table}/rows/{id}:
+    parameters:
+      - { $ref: "#/components/parameters/Table" }
+      - { $ref: "#/components/parameters/Id" }
+    get:
+      tags: [admin]
+      operationId: adminGet
+      responses:
+        "200":
+          description: Row
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Row" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    patch:
+      tags: [admin]
+      operationId: adminUpdate
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/Row" }
+      responses:
+        "200":
+          description: Updated row
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Row" }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [admin]
+      operationId: adminDelete
+      responses:
+        "204": { description: Deleted }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/admin/users/{id}/notify:
+    post:
+      tags: [admin]
+      operationId: adminNotifyUser
+      parameters:
+        - { $ref: "#/components/parameters/Id" }
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/NotifyRequest" }
+      responses:
+        "204": { description: Sent }
+        "400": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "502": { $ref: "#/components/responses/Error" }
+        "503": { $ref: "#/components/responses/Error" }
+
+  # ---------------- internal ----------------
+  /internal/telegram/link:
+    post:
+      tags: [internal]
+      operationId: internalTelegramLink
+      security: [{ serviceToken: [] }]
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/TelegramLinkRequest" }
+      responses:
+        "200":
+          description: Linked user
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /internal/telegram/users/{chatId}:
+    parameters:
+      - name: chatId
+        in: path
+        required: true
+        schema: { type: integer, format: int64 }
+    get:
+      tags: [internal]
+      operationId: internalTelegramUser
+      security: [{ serviceToken: [] }]
+      responses:
+        "200":
+          description: User linked to the chat
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/User" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [internal]
+      operationId: internalTelegramUnlink
+      security: [{ serviceToken: [] }]
+      responses:
+        "204": { description: Unlinked }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /internal/stats:
+    get:
+      tags: [internal]
+      operationId: internalStats
+      security: [{ serviceToken: [] }]
+      responses:
+        "200":
+          description: Stats
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Stats" }
+        "401": { $ref: "#/components/responses/Error" }
+
+components:
+  securitySchemes:
+    bearer:
+      type: http
+      scheme: bearer
+      bearerFormat: JWT
+    serviceToken:
+      type: apiKey
+      in: header
+      name: X-Service-Token
+
+  parameters:
+    Id:
+      name: id
+      in: path
+      required: true
+      schema: { type: string }
+    Table:
+      name: table
+      in: path
+      required: true
+      schema: { type: string }
+
+  responses:
+    Error:
+      description: Error
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Error" }
+    StatusOk:
+      description: OK
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/Status" }
+    Auth:
+      description: Authenticated
+      content:
+        application/json:
+          schema: { $ref: "#/components/schemas/AuthResponse" }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error: { type: string }
+    Status:
+      type: object
+      required: [status]
+      properties:
+        status: { type: string }
+
+    User:
+      type: object
+      required: [id, email, name, role, emailVerifiedAt, telegramChatId, telegramUsername, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        email: { type: string, format: email }
+        name: { type: string }
+        role: { type: string, enum: [user, admin] }
+        emailVerifiedAt: { type: [string, "null"], format: date-time }
+        telegramChatId: { type: [integer, "null"], format: int64 }
+        telegramUsername: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+
+    AuthResponse:
+      type: object
+      required: [accessToken, accessTokenExpiresAt, refreshToken, refreshTokenExpiresAt, user]
+      properties:
+        accessToken: { type: string }
+        accessTokenExpiresAt: { type: string, format: date-time }
+        refreshToken: { type: string }
+        refreshTokenExpiresAt: { type: string, format: date-time }
+        user: { $ref: "#/components/schemas/User" }
+
+    RegisterRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string, format: email, maxLength: 254 }
+        password: { type: string, minLength: 8, maxLength: 72 }
+        name: { type: string, maxLength: 100 }
+    LoginRequest:
+      type: object
+      required: [email, password]
+      properties:
+        email: { type: string }
+        password: { type: string }
+    RefreshRequest:
+      type: object
+      required: [refreshToken]
+      properties:
+        refreshToken: { type: string }
+    TokenRequest:
+      type: object
+      required: [token]
+      properties:
+        token: { type: string }
+    ForgotPasswordRequest:
+      type: object
+      required: [email]
+      properties:
+        email: { type: string }
+    ResetPasswordRequest:
+      type: object
+      required: [token, password]
+      properties:
+        token: { type: string }
+        password: { type: string, minLength: 8, maxLength: 72 }
+    UpdateMeRequest:
+      type: object
+      properties:
+        name: { type: string, maxLength: 100 }
+    ChangePasswordRequest:
+      type: object
+      required: [currentPassword, newPassword]
+      properties:
+        currentPassword: { type: string }
+        newPassword: { type: string, minLength: 8, maxLength: 72 }
+
+    Session:
+      type: object
+      required: [id, userAgent, ip, createdAt, lastUsedAt, expiresAt, current]
+      properties:
+        id: { type: string, format: uuid }
+        userAgent: { type: string }
+        ip: { type: string }
+        createdAt: { type: string, format: date-time }
+        lastUsedAt: { type: string, format: date-time }
+        expiresAt: { type: string, format: date-time }
+        current: { type: boolean, description: The session of the access token used for this request }
+
+    TelegramLink:
+      type: object
+      required: [code, expiresIn]
+      properties:
+        code: { type: string }
+        expiresIn: { type: integer, description: Seconds }
+        url: { type: string, description: "t.me deep link (when TELEGRAM_BOT_USERNAME is set)" }
+
+    Note:
+      type: object
+      required: [id, title, body, createdAt, updatedAt]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        body: { type: string }
+        createdAt: { type: string, format: date-time }
+        updatedAt: { type: string, format: date-time }
+    NoteRequest:
+      type: object
+      required: [title]
+      properties:
+        title: { type: string, minLength: 1, maxLength: 200 }
+        body: { type: string, maxLength: 10000 }
+
+    Stats:
+      type: object
+      required: [users, verifiedUsers, telegramLinked, notes, usersLast7Days, activeSessions, databaseSizeMiB]
+      properties:
+        users: { type: integer }
+        verifiedUsers: { type: integer }
+        telegramLinked: { type: integer }
+        notes: { type: integer }
+        usersLast7Days: { type: integer }
+        activeSessions: { type: integer }
+        databaseSizeMiB: { type: integer }
+
+    AdminColumn:
+      type: object
+      required: [name, type, nullable, hasDefault, primaryKey, hidden, readOnly]
+      properties:
+        name: { type: string }
+        type: { type: string, description: "Postgres type as format_type() prints it" }
+        nullable: { type: boolean }
+        hasDefault: { type: boolean }
+        primaryKey: { type: boolean }
+        hidden: { type: boolean, description: Never returned (secrets) }
+        readOnly: { type: boolean }
+        enumValues:
+          type: array
+          items: { type: string }
+    AdminTable:
+      type: object
+      required: [name, primaryKey, rowEstimate, columns]
+      properties:
+        name: { type: string }
+        primaryKey: { type: string, description: Empty when the table has no single-column PK (read-only) }
+        rowEstimate: { type: integer }
+        columns:
+          type: array
+          items: { $ref: "#/components/schemas/AdminColumn" }
+    Row:
+      type: object
+      additionalProperties: true
+      description: Column name → value. Values are cast by Postgres from their text form.
+    RowsPage:
+      type: object
+      required: [rows, total, page]
+      properties:
+        rows:
+          type: array
+          items: { $ref: "#/components/schemas/Row" }
+        total: { type: integer }
+        page: { type: integer }
+    NotifyRequest:
+      type: object
+      required: [text]
+      properties:
+        text: { type: string, maxLength: 4000 }
+
+    TelegramLinkRequest:
+      type: object
+      required: [code, chatId]
+      properties:
+        code: { type: string }
+        chatId: { type: integer, format: int64 }
+        username: { type: string }

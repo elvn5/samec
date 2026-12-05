@@ -21,18 +21,84 @@ const (
 )
 
 type authResponse struct {
-	Token     string     `json:"token"`
-	ExpiresAt time.Time  `json:"expiresAt"`
-	User      store.User `json:"user"`
+	AccessToken           string     `json:"accessToken"`
+	AccessTokenExpiresAt  time.Time  `json:"accessTokenExpiresAt"`
+	RefreshToken          string     `json:"refreshToken"`
+	RefreshTokenExpiresAt time.Time  `json:"refreshTokenExpiresAt"`
+	User                  store.User `json:"user"`
 }
 
-func (s *Server) issue(c *gin.Context, status int, u store.User) {
-	tok, exp, err := s.tokens.Issue(u.ID, u.Role)
+func sessionMeta(c *gin.Context) store.SessionMeta {
+	return store.SessionMeta{UserAgent: c.Request.UserAgent(), IP: c.ClientIP()}
+}
+
+// respondTokens signs an access token for the session and writes the auth response.
+func (s *Server) respondTokens(c *gin.Context, status int, u store.User, sess store.Session, refresh string) {
+	access, exp, err := s.tokens.Issue(u.ID, u.Role, sess.ID)
 	if err != nil {
 		s.storeErr(c, err)
 		return
 	}
-	c.JSON(status, authResponse{Token: tok, ExpiresAt: exp, User: u})
+	c.JSON(status, authResponse{
+		AccessToken: access, AccessTokenExpiresAt: exp,
+		RefreshToken: refresh, RefreshTokenExpiresAt: sess.ExpiresAt,
+		User: u,
+	})
+}
+
+// issue starts a new session (one per sign-in / device) and returns the token pair.
+func (s *Server) issue(c *gin.Context, status int, u store.User) {
+	refresh, hash, err := auth.RandomToken(32)
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	sess, err := s.store.CreateSession(c.Request.Context(), u.ID, hash, sessionMeta(c), s.cfg.RefreshTTL)
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	s.respondTokens(c, status, u, sess, refresh)
+}
+
+type refreshReq struct {
+	RefreshToken string `json:"refreshToken" binding:"required"`
+}
+
+func (s *Server) refresh(c *gin.Context) {
+	var req refreshReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "refreshToken is required")
+		return
+	}
+	next, nextHash, err := auth.RandomToken(32)
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	sess, u, err := s.store.RotateRefreshToken(c.Request.Context(), auth.HashToken(req.RefreshToken), nextHash, sessionMeta(c), s.cfg.RefreshTTL)
+	switch {
+	case errors.Is(err, store.ErrTokenReused):
+		s.log.Warn("refresh token reuse detected, session revoked", "ip", c.ClientIP())
+		fail(c, http.StatusUnauthorized, "session revoked, please sign in again")
+		return
+	case errors.Is(err, store.ErrNotFound):
+		fail(c, http.StatusUnauthorized, "invalid or expired refresh token")
+		return
+	case err != nil:
+		s.storeErr(c, err)
+		return
+	}
+	s.respondTokens(c, http.StatusOK, u, sess, next)
+}
+
+func (s *Server) logout(c *gin.Context) {
+	err := s.store.RevokeSession(c.Request.Context(), c.GetString(ctxUserID), c.GetString(ctxSessionID))
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		s.storeErr(c, err)
+		return
+	}
+	c.Status(http.StatusNoContent)
 }
 
 type registerReq struct {
@@ -203,6 +269,10 @@ func (s *Server) resetPassword(c *gin.Context) {
 	}
 	// Reaching the reset link proves mailbox ownership.
 	_ = s.store.MarkEmailVerified(c.Request.Context(), userID)
+	// Whoever knew the old password may still hold sessions: sign out everywhere.
+	if _, err := s.store.RevokeUserSessions(c.Request.Context(), userID, ""); err != nil {
+		s.log.Error("revoke sessions after reset", "err", err)
+	}
 	if u, err := s.store.UserByID(c.Request.Context(), userID); err == nil {
 		s.notifyTelegramAsync(u.TelegramChatID, "🔐 Your password was reset. If it wasn't you, contact support immediately.")
 	}

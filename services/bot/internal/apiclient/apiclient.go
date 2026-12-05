@@ -39,6 +39,7 @@ type Stats struct {
 	TelegramLinked  int64 `json:"telegramLinked"`
 	Notes           int64 `json:"notes"`
 	UsersLast7Days  int64 `json:"usersLast7Days"`
+	ActiveSessions  int64 `json:"activeSessions"`
 	DatabaseSizeMiB int64 `json:"databaseSizeMiB"`
 }
 

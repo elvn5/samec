@@ -40,7 +40,7 @@ func TestRandomToken(t *testing.T) {
 
 func TestJWTRoundTrip(t *testing.T) {
 	m := NewTokenManager("test-secret-test-secret-test-secret", time.Hour)
-	tok, exp, err := m.Issue("user-1", "admin")
+	tok, exp, err := m.Issue("user-1", "admin", "sess-1")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestJWTRoundTrip(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if c.Subject != "user-1" || c.Role != "admin" {
+	if c.Subject != "user-1" || c.Role != "admin" || c.SessionID != "sess-1" {
 		t.Fatalf("unexpected claims: %+v", c)
 	}
 }
@@ -59,13 +59,13 @@ func TestJWTRoundTrip(t *testing.T) {
 func TestJWTRejectsTamperedAndExpired(t *testing.T) {
 	m := NewTokenManager("test-secret-test-secret-test-secret", time.Hour)
 	other := NewTokenManager("another-secret-another-secret-xx", time.Hour)
-	tok, _, _ := other.Issue("user-1", "admin")
+	tok, _, _ := other.Issue("user-1", "admin", "s")
 	if _, err := m.Parse(tok); err == nil {
 		t.Fatal("token signed with another secret must be rejected")
 	}
 
 	m.now = func() time.Time { return time.Now().Add(-2 * time.Hour) }
-	old, _, _ := m.Issue("user-1", "user")
+	old, _, _ := m.Issue("user-1", "user", "s")
 	m.now = time.Now
 	if _, err := m.Parse(old); err == nil {
 		t.Fatal("expired token must be rejected")

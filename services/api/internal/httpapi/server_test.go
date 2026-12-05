@@ -86,8 +86,10 @@ func TestRateLimiter(t *testing.T) {
 	l := newRateLimiter(2, time.Minute)
 	now := time.Now()
 	l.now = func() time.Time { return now }
-	if !l.Allow("a") || !l.Allow("a") {
-		t.Fatal("first two requests must pass")
+	for i := range 2 {
+		if !l.Allow("a") {
+			t.Fatalf("request %d must pass", i+1)
+		}
 	}
 	if l.Allow("a") {
 		t.Fatal("third request must be limited")

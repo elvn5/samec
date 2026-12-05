@@ -47,7 +47,8 @@ func HashToken(token string) string {
 }
 
 type Claims struct {
-	Role string `json:"role"`
+	Role      string `json:"role"`
+	SessionID string `json:"sid"`
 	jwt.RegisteredClaims
 }
 
@@ -64,11 +65,13 @@ func NewTokenManager(secret string, ttl time.Duration) *TokenManager {
 
 func (m *TokenManager) TTL() time.Duration { return m.ttl }
 
-func (m *TokenManager) Issue(userID, role string) (string, time.Time, error) {
+// Issue signs an access token bound to a session (sid), so revoking the session revokes the token.
+func (m *TokenManager) Issue(userID, role, sessionID string) (string, time.Time, error) {
 	now := m.now()
 	exp := now.Add(m.ttl)
 	claims := Claims{
-		Role: role,
+		Role:      role,
+		SessionID: sessionID,
 		RegisteredClaims: jwt.RegisteredClaims{
 			Subject:   userID,
 			Issuer:    m.issuer,
@@ -90,7 +93,7 @@ func (m *TokenManager) Parse(token string) (*Claims, error) {
 		jwt.WithExpirationRequired(),
 		jwt.WithTimeFunc(m.now),
 	)
-	if err != nil || claims.Subject == "" {
+	if err != nil || claims.Subject == "" || claims.SessionID == "" {
 		return nil, ErrInvalidToken
 	}
 	return claims, nil

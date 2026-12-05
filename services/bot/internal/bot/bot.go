@@ -158,8 +158,8 @@ func (b *Bot) stats(ctx context.Context, chatID int64) string {
 		b.log.Error("stats", "err", err)
 		return "⚠️ Could not load stats."
 	}
-	return fmt.Sprintf("📊 <b>Stats</b>\nUsers: %d (verified %d, +%d in 7 days)\nTelegram linked: %d\nNotes: %d\nDB size: %d MiB",
-		s.Users, s.VerifiedUsers, s.UsersLast7Days, s.TelegramLinked, s.Notes, s.DatabaseSizeMiB)
+	return fmt.Sprintf("📊 <b>Stats</b>\nUsers: %d (verified %d, +%d in 7 days)\nActive sessions: %d\nTelegram linked: %d\nNotes: %d\nDB size: %d MiB",
+		s.Users, s.VerifiedUsers, s.UsersLast7Days, s.ActiveSessions, s.TelegramLinked, s.Notes, s.DatabaseSizeMiB)
 }
 
 func nonEmpty(s, def string) string {

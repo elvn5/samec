@@ -24,7 +24,8 @@ type Config struct {
 	DatabaseURL         string
 	PublicURL           string
 	JWTSecret           string
-	JWTTTL              time.Duration
+	JWTTTL              time.Duration // access token lifetime
+	RefreshTTL          time.Duration // refresh token / session lifetime
 	CORSOrigins         []string
 	ServiceToken        string
 	BotURL              string
@@ -37,9 +38,13 @@ type Config struct {
 func (c Config) IsProduction() bool { return c.Env == "production" || c.Env == "staging" }
 
 func Load() (Config, error) {
-	ttl, err := time.ParseDuration(env("JWT_TTL", "24h"))
+	ttl, err := time.ParseDuration(env("JWT_TTL", "15m"))
 	if err != nil {
 		return Config{}, fmt.Errorf("JWT_TTL: %w", err)
+	}
+	refreshTTL, err := time.ParseDuration(env("REFRESH_TTL", "720h"))
+	if err != nil {
+		return Config{}, fmt.Errorf("REFRESH_TTL: %w", err)
 	}
 	port, err := strconv.Atoi(env("SMTP_PORT", "465"))
 	if err != nil {
@@ -53,6 +58,7 @@ func Load() (Config, error) {
 		PublicURL:           strings.TrimRight(env("PUBLIC_URL", "http://localhost:4200"), "/"),
 		JWTSecret:           env("JWT_SECRET", ""),
 		JWTTTL:              ttl,
+		RefreshTTL:          refreshTTL,
 		CORSOrigins:         splitList(env("CORS_ORIGINS", "")),
 		ServiceToken:        env("SERVICE_TOKEN", ""),
 		BotURL:              strings.TrimRight(env("BOT_URL", ""), "/"),

@@ -40,7 +40,8 @@ services:
       DATABASE_URL: *db-url
       PUBLIC_URL: https://${DOMAIN}
       JWT_SECRET: ${JWT_SECRET}
-      JWT_TTL: ${JWT_TTL:-24h}
+      JWT_TTL: ${JWT_TTL:-15m}
+      REFRESH_TTL: ${REFRESH_TTL:-720h}
       CORS_ORIGINS: ${CORS_ORIGINS:-}
       SERVICE_TOKEN: ${SERVICE_TOKEN}
       BOT_URL: http://bot:8081
