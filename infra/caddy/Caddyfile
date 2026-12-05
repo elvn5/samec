@@ -1,0 +1,40 @@
+{
+	email {$ACME_EMAIL}
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		Strict-Transport-Security "max-age=31536000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "strict-origin-when-cross-origin"
+		-Server
+	}
+	log {
+		output stdout
+		format json
+	}
+	# Public API only. /internal/* stays on the docker network.
+	handle /api/* {
+		reverse_proxy api:8080
+	}
+}
+
+{$DOMAIN} {
+	import common
+	header X-Frame-Options "SAMEORIGIN"
+	handle {
+		reverse_proxy web:80
+	}
+}
+
+{$ADMIN_DOMAIN} {
+	import common
+	header {
+		X-Frame-Options "DENY"
+		X-Robots-Tag "noindex, nofollow"
+	}
+	handle {
+		reverse_proxy admin:80
+	}
+}

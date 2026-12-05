@@ -1,0 +1,145 @@
+name: Tests
+
+on:
+  pull_request:
+  workflow_dispatch:
+  workflow_call: # reused by the deploy workflows
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  api:
+    name: API (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/api
+    services:
+      postgres:
+        image: postgres:17-alpine
+        env:
+          POSTGRES_DB: samec
+          POSTGRES_USER: samec
+          POSTGRES_PASSWORD: samec
+        ports: ["5432:5432"]
+        options: >-
+          --health-cmd "pg_isready -U samec" --health-interval 5s --health-timeout 5s --health-retries 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/api/go.mod
+          cache-dependency-path: services/api/go.sum
+      - name: go.mod / go.sum are tidy
+        run: go mod tidy -diff
+      - run: go vet ./...
+      - run: go test -race -coverprofile=coverage.out ./...
+      - name: Smoke test against a real Postgres (migrations, auth, admin API)
+        env:
+          APP_ENV: test
+          DATABASE_URL: postgres://samec:samec@localhost:5432/samec?sslmode=disable
+          JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
+          SERVICE_TOKEN: ci-service-token
+          ADMIN_EMAIL: admin@example.com
+          ADMIN_PASSWORD: admin-password
+        run: |
+          go build -o /tmp/api ./cmd/api
+          /tmp/api > /tmp/api.log 2>&1 &
+          for i in $(seq 30); do curl -fsS localhost:8080/readyz && break; sleep 1; done
+          set -x
+          API=localhost:8080/api/v1
+          json() { curl -fsS -H 'Content-Type: application/json' "$@"; }
+
+          json -X POST $API/auth/register -d '{"email":"ci@example.com","password":"password123","name":"CI"}' > /dev/null
+          USER_TOKEN=$(json -X POST $API/auth/login -d '{"email":"ci@example.com","password":"password123"}' | jq -r .token)
+          json $API/me -H "Authorization: Bearer $USER_TOKEN" | jq -e '.email == "ci@example.com"'
+          json -X POST $API/notes -H "Authorization: Bearer $USER_TOKEN" -d '{"title":"hello","body":"world"}' | jq -e '.title == "hello"'
+          test "$(curl -s -o /dev/null -w '%{http_code}' $API/admin/tables -H "Authorization: Bearer $USER_TOKEN")" = 403
+
+          ADMIN_TOKEN=$(json -X POST $API/auth/login -d '{"email":"admin@example.com","password":"admin-password"}' | jq -r .token)
+          AUTH="Authorization: Bearer $ADMIN_TOKEN"
+          json $API/admin/tables -H "$AUTH" | jq -e 'map(.name) | index("users") != null'
+          json "$API/admin/tables/users/rows?q=ci@&sort=email&order=asc" -H "$AUTH" | jq -e '.total == 1 and (.rows[0] | has("password_hash") | not)'
+          USER_ID=$(json "$API/admin/tables/users/rows?q=ci@" -H "$AUTH" | jq -r '.rows[0].id')
+          json -X PATCH $API/admin/tables/users/rows/$USER_ID -H "$AUTH" -d '{"name":"Renamed","telegram_chat_id":"123"}' | jq -e '.name == "Renamed" and .telegram_chat_id == 123'
+          json -X POST $API/admin/tables/users/rows -H "$AUTH" -d '{"email":"new@example.com","password":"password123","role":"user"}' | jq -e '.email == "new@example.com"'
+          json -X POST $API/auth/login -d '{"email":"new@example.com","password":"password123"}' | jq -e '.token'
+          test "$(curl -s -o /dev/null -w '%{http_code}' -X PATCH $API/admin/tables/users/rows/$USER_ID -H "$AUTH" -H 'Content-Type: application/json' -d '{"id":"x"}')" = 400
+          json $API/admin/stats -H "$AUTH" | jq -e '.users == 3'
+          curl -fsS localhost:8080/internal/stats -H 'X-Service-Token: ci-service-token' | jq -e '.notes == 1'
+      - name: API log
+        if: always()
+        run: cat /tmp/api.log || true
+
+  bot:
+    name: Telegram bot (Go)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: services/bot
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: services/bot/go.mod
+          cache: false
+      - run: go vet ./...
+      - run: go test -race ./...
+
+  web:
+    name: Web + Admin (Angular)
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: web
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - run: npm ci --no-audit --no-fund
+      - run: npx ng test web --watch=false
+      - run: npx ng test admin --watch=false
+      - run: npx ng build web
+      - run: npx ng build admin
+
+  mobile:
+    name: Mobile (Kotlin Multiplatform)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: 17
+      - uses: gradle/actions/setup-gradle@v5
+        with:
+          gradle-version: "8.14.3"
+      - name: Unit tests + debug APK
+        working-directory: mobile
+        run: gradle --no-daemon :composeApp:testDebugUnitTest :composeApp:assembleDebug
+
+  infra:
+    name: Compose, Caddy, scripts
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+      - name: docker compose config
+        run: |
+          cp .env.example .env
+          docker compose config -q
+          docker compose -f docker-compose.yml -f docker-compose.dev.yml config -q
+      - name: Caddyfile validation
+        run: |
+          docker run --rm -e DOMAIN=example.com -e ADMIN_DOMAIN=admin.example.com -e ACME_EMAIL=ops@example.com \
+            -v "$PWD/infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+          docker run --rm -v "$PWD/web/Caddyfile:/etc/caddy/Caddyfile:ro" caddy:2-alpine caddy validate --config /etc/caddy/Caddyfile
+      - name: shellcheck
+        run: shellcheck scripts/*.sh infra/backup/*.sh

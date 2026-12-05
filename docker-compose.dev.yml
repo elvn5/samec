@@ -1,0 +1,45 @@
+# Local development overrides: builds images from source, exposes ports, catches mail in Mailpit.
+#   docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+# Site:  https://localhost        Admin: https://admin.localhost   (Caddy local CA)
+# API:   http://localhost:8080    Mail:  http://localhost:8025     DB: localhost:5432
+services:
+  postgres:
+    ports:
+      - "5432:5432"
+
+  api:
+    build: ./services/api
+    ports:
+      - "8080:8080"
+    environment:
+      APP_ENV: development
+      PUBLIC_URL: https://${DOMAIN:-localhost}
+      SMTP_HOST: mailpit
+      SMTP_PORT: "1025"
+      SMTP_TLS: none
+      SMTP_USER: ""
+      SMTP_PASSWORD: ""
+      SMTP_FROM: Samec Dev <dev@samec.local>
+
+  bot:
+    build: ./services/bot
+
+  web:
+    build:
+      context: ./web
+      args:
+        APP: web
+
+  admin:
+    build:
+      context: ./web
+      args:
+        APP: admin
+
+  backup:
+    build: ./infra/backup
+
+  mailpit:
+    image: axllent/mailpit:latest
+    ports:
+      - "8025:8025"

@@ -1,0 +1,210 @@
+package httpapi
+
+import (
+	"context"
+	"errors"
+	"net/http"
+	"net/mail"
+	"net/url"
+	"time"
+
+	"github.com/gin-gonic/gin"
+
+	"samec/api/internal/auth"
+	mailer "samec/api/internal/mail"
+	"samec/api/internal/store"
+)
+
+const (
+	verifyTokenTTL = 48 * time.Hour
+	resetTokenTTL  = time.Hour
+)
+
+type authResponse struct {
+	Token     string     `json:"token"`
+	ExpiresAt time.Time  `json:"expiresAt"`
+	User      store.User `json:"user"`
+}
+
+func (s *Server) issue(c *gin.Context, status int, u store.User) {
+	tok, exp, err := s.tokens.Issue(u.ID, u.Role)
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	c.JSON(status, authResponse{Token: tok, ExpiresAt: exp, User: u})
+}
+
+type registerReq struct {
+	Email    string `json:"email" binding:"required,email,max=254"`
+	Password string `json:"password" binding:"required"`
+	Name     string `json:"name" binding:"max=100"`
+}
+
+func (s *Server) register(c *gin.Context) {
+	var req registerReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "valid email and password are required")
+		return
+	}
+	if _, err := mail.ParseAddress(req.Email); err != nil {
+		fail(c, http.StatusBadRequest, "invalid email")
+		return
+	}
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	u, err := s.store.CreateUser(c.Request.Context(), req.Email, req.Name, hash, "user")
+	if errors.Is(err, store.ErrConflict) {
+		fail(c, http.StatusConflict, "email is already registered")
+		return
+	}
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	s.sendVerification(c.Request.Context(), u)
+	s.issue(c, http.StatusCreated, u)
+}
+
+func (s *Server) sendVerification(ctx context.Context, u store.User) {
+	tok, hash, err := auth.RandomToken(32)
+	if err == nil {
+		err = s.store.CreateEmailToken(ctx, u.ID, "verify", hash, verifyTokenTTL)
+	}
+	if err != nil {
+		s.log.Error("create verify token", "err", err)
+		return
+	}
+	link := s.cfg.PublicURL + "/verify-email?token=" + url.QueryEscape(tok)
+	s.sendMailAsync(mailer.VerifyEmail(u.Email, link))
+}
+
+type loginReq struct {
+	Email    string `json:"email" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+func (s *Server) login(c *gin.Context) {
+	var req loginReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "email and password are required")
+		return
+	}
+	u, err := s.store.UserByEmail(c.Request.Context(), req.Email)
+	if err != nil && !errors.Is(err, store.ErrNotFound) {
+		s.storeErr(c, err)
+		return
+	}
+	if err != nil || !auth.CheckPassword(u.PasswordHash, req.Password) {
+		fail(c, http.StatusUnauthorized, "invalid email or password")
+		return
+	}
+	s.issue(c, http.StatusOK, u)
+}
+
+type tokenReq struct {
+	Token string `json:"token" binding:"required"`
+}
+
+func (s *Server) verifyEmail(c *gin.Context) {
+	var req tokenReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "token is required")
+		return
+	}
+	userID, err := s.store.ConsumeEmailToken(c.Request.Context(), "verify", auth.HashToken(req.Token))
+	if errors.Is(err, store.ErrNotFound) {
+		fail(c, http.StatusBadRequest, "link is invalid or expired")
+		return
+	}
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	if err := s.store.MarkEmailVerified(c.Request.Context(), userID); err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "verified"})
+}
+
+func (s *Server) resendVerification(c *gin.Context) {
+	u, err := s.store.UserByID(c.Request.Context(), c.GetString(ctxUserID))
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	if u.EmailVerifiedAt == nil {
+		s.sendVerification(c.Request.Context(), u)
+	}
+	c.Status(http.StatusAccepted)
+}
+
+type forgotReq struct {
+	Email string `json:"email" binding:"required"`
+}
+
+func (s *Server) forgotPassword(c *gin.Context) {
+	var req forgotReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "email is required")
+		return
+	}
+	// Always 202: do not reveal which emails are registered.
+	defer c.Status(http.StatusAccepted)
+
+	u, err := s.store.UserByEmail(c.Request.Context(), req.Email)
+	if err != nil {
+		return
+	}
+	tok, hash, err := auth.RandomToken(32)
+	if err == nil {
+		err = s.store.CreateEmailToken(c.Request.Context(), u.ID, "reset", hash, resetTokenTTL)
+	}
+	if err != nil {
+		s.log.Error("create reset token", "err", err)
+		return
+	}
+	link := s.cfg.PublicURL + "/reset-password?token=" + url.QueryEscape(tok)
+	s.sendMailAsync(mailer.ResetPassword(u.Email, link))
+}
+
+type resetReq struct {
+	Token    string `json:"token" binding:"required"`
+	Password string `json:"password" binding:"required"`
+}
+
+func (s *Server) resetPassword(c *gin.Context) {
+	var req resetReq
+	if err := c.ShouldBindJSON(&req); err != nil {
+		fail(c, http.StatusBadRequest, "token and password are required")
+		return
+	}
+	hash, err := auth.HashPassword(req.Password)
+	if err != nil {
+		fail(c, http.StatusBadRequest, err.Error())
+		return
+	}
+	userID, err := s.store.ConsumeEmailToken(c.Request.Context(), "reset", auth.HashToken(req.Token))
+	if errors.Is(err, store.ErrNotFound) {
+		fail(c, http.StatusBadRequest, "link is invalid or expired")
+		return
+	}
+	if err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	if err := s.store.SetPassword(c.Request.Context(), userID, hash); err != nil {
+		s.storeErr(c, err)
+		return
+	}
+	// Reaching the reset link proves mailbox ownership.
+	_ = s.store.MarkEmailVerified(c.Request.Context(), userID)
+	if u, err := s.store.UserByID(c.Request.Context(), userID); err == nil {
+		s.notifyTelegramAsync(u.TelegramChatID, "🔐 Your password was reset. If it wasn't you, contact support immediately.")
+	}
+	c.JSON(http.StatusOK, gin.H{"status": "password updated"})
+}

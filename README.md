@@ -1,0 +1,134 @@
+# Samec
+
+Монорепозиторий с микросервисной архитектурой: Go API, Telegram-бот на Go, сайт и админ-панель на Angular, мобильное приложение на Kotlin Multiplatform (Android + iOS), Caddy как edge-proxy, автоматические бэкапы PostgreSQL, CI/CD на GitHub Actions.
+
+```
+                         ┌──────────────── docker network ────────────────┐
+ Internet ──► Caddy ─────┤ DOMAIN/*          ─► web    (Angular, static)   │
+  (TLS, HTTP/3)          │ ADMIN_DOMAIN/*    ─► admin  (Angular, static)   │
+                         │ */api/*           ─► api    (Go, gin) ──► postgres
+                         │                                ▲   │            │
+                         │   bot (Go) ── /internal/* ─────┘   └─► Resend SMTP
+                         │    ▲  └── Telegram Bot API (long polling)        │
+                         │    └──── /notify ◄── api                         │
+                         │   backup (pg_dump + cron + rclone) ──► postgres  │
+                         └────────────────────────────────────────────────┘
+ Mobile app (KMP) ──► https://DOMAIN/api/v1
+```
+
+## Структура
+
+| Путь | Что это |
+|---|---|
+| `services/api` | REST API на Go + gin: авторизация (JWT), регистрация, подтверждение email, сброс пароля, заметки, универсальный admin API для таблиц БД, внутренние эндпоинты для бота. Миграции встроены (`internal/db/migrations`). |
+| `services/bot` | Telegram-бот на Go без внешних зависимостей: привязка аккаунта (`/start <код>`), `/me`, `/unlink`, `/stats` (для админов). HTTP `POST /notify` — API шлёт через него уведомления. |
+| `web/` | Angular workspace: `projects/web` (сайт), `projects/admin` (админ-панель), `projects/shared` (общие модели, auth-сервис, interceptor, guards, стили). |
+| `mobile/` | Kotlin Multiplatform + Compose Multiplatform: `composeApp` (общий UI и Ktor-клиент), `iosApp` (оболочка на SwiftUI, проект генерируется XcodeGen). |
+| `infra/caddy` | Caddyfile edge-прокси (HTTPS, заголовки безопасности, маршрутизация). |
+| `infra/backup` | Образ бэкапов: `pg_dump` по cron, проверка архива, ротация, копия вне сервера через rclone, `restore.sh`. |
+| `scripts/deploy.sh` | Выполняется на сервере при деплое (pull → backup → up --wait). |
+| `.github/workflows` | `ci.yml` (тесты), `deploy-staging.yml`, `deploy-production.yml`, переиспользуемые `_build-images.yml` и `_deploy.yml`. |
+
+## Git flow
+
+* Работа ведётся в feature-ветках → Pull Request в `main`. На PR запускаются все тесты (`ci.yml`).
+* **`main` = staging.** Каждый merge в `main` → тесты → сборка образов (`:staging`, `:sha-<commit>`) → деплой на staging.
+* **Production-релиз = git-тег `vX.Y.Z` на коммите из `main`:**
+  ```bash
+  git checkout main && git pull
+  git tag -a v1.2.0 -m "v1.2.0"
+  git push origin v1.2.0
+  ```
+  → проверка, что тег на `main` → тесты → образы `:v1.2.0`, `:latest` → бэкап БД → деплой на production → Android APK → GitHub Release с автоматическими release notes.
+* **Откат:** Actions → *Deploy production* → *Run workflow* → указать старый тег. Образы не пересобираются.
+
+Рекомендуется включить защиту ветки `main` (обязательный PR и зелёный CI) и required reviewers для environment `production`.
+
+## Локальная разработка
+
+Требования: Docker, Go 1.25+, Node 22+, JDK 17 + Android Studio (для мобильного приложения), Xcode + XcodeGen (для iOS).
+
+```bash
+cp .env.example .env            # для локалки достаточно значений по умолчанию
+cd services/api && go mod tidy && cd ../..   # один раз: создаёт go.sum (закоммитьте его)
+
+# весь стек: https://localhost, https://admin.localhost, API :8080, почта Mailpit :8025
+docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
+```
+
+Админ создаётся при первом запуске из `ADMIN_EMAIL` / `ADMIN_PASSWORD`. Письма в dev-режиме попадают в Mailpit: http://localhost:8025.
+
+Фронтенд с hot reload (API должен работать на :8080, проксируется через `web/proxy.conf.json`):
+
+```bash
+cd web && npm ci
+npx ng serve web      # http://localhost:4200
+npx ng serve admin    # http://localhost:4300
+```
+
+Тесты:
+
+```bash
+cd services/api && go test ./...
+cd services/bot && go test ./...
+cd web && npx ng test web --watch=false && npx ng test admin --watch=false
+cd mobile && ./gradlew :composeApp:testDebugUnitTest
+```
+
+### Мобильное приложение
+
+```bash
+cd mobile
+gradle wrapper --gradle-version 8.14.3   # один раз: создаёт gradlew (закоммитьте gradlew*, gradle/wrapper/*)
+./gradlew :composeApp:installDebug       # Android, API по умолчанию http://10.0.2.2:8080
+./gradlew :composeApp:assembleRelease -Papi.baseUrl=https://example.com
+
+cd iosApp && xcodegen && open iosApp.xcodeproj   # iOS, API по умолчанию http://localhost:8080
+```
+
+## API (кратко)
+
+| Метод | Путь | Доступ |
+|---|---|---|
+| POST | `/api/v1/auth/register`, `/auth/login` | все (rate limit) |
+| POST | `/api/v1/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password` | все |
+| GET/PATCH | `/api/v1/me`; POST `/me/password`; POST/DELETE `/me/telegram` | пользователь |
+| GET/POST/PUT/DELETE | `/api/v1/notes[/:id]` | пользователь |
+| GET | `/api/v1/admin/stats`, `/admin/tables`, `/admin/tables/:table` | admin |
+| GET/POST/PATCH/DELETE | `/api/v1/admin/tables/:table/rows[/:id]` | admin |
+| POST | `/api/v1/admin/users/:id/notify` | admin (сообщение в Telegram) |
+| * | `/internal/*` | только бот, заголовок `X-Service-Token`; Caddy наружу не пропускает |
+
+Админ-панель строит интерфейс по `pg_catalog`: любая новая таблица из миграций сразу появляется в панели. Имена таблиц/колонок проверяются по каталогу, значения передаются параметрами и приводятся Postgres (`$1::text::<тип>`). Колонки `password_hash`/`token_hash` никогда не отдаются; для `users` можно задать `password` — API сохранит хэш. Новые миграции: `services/api/internal/db/migrations/000N_name.sql`, применяются автоматически при старте API.
+
+## Настройка серверов (staging и production)
+
+1. Сервер с Docker Engine + compose plugin, открыты порты 80/443 (TCP) и 443/UDP. DNS: `DOMAIN` и `ADMIN_DOMAIN` → IP сервера.
+2. Пользователь для деплоя в группе `docker`, каталог (например `/opt/samec`), в нём `.env` по образцу `.env.example` с боевыми секретами (`APP_ENV=staging|production`).
+3. Resend: подтвердите домен отправителя, создайте API key → `SMTP_PASSWORD`; `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`.
+4. Telegram: создайте бота у @BotFather → `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`. Для staging и production нужны **разные** боты (long polling допускает одного потребителя на токен).
+5. В GitHub → Settings → Environments создайте `staging` и `production`:
+
+| Тип | Имя | Значение |
+|---|---|---|
+| secret | `SSH_PRIVATE_KEY` | приватный ключ деплой-пользователя |
+| secret | `SSH_KNOWN_HOSTS` | вывод `ssh-keyscan <host>` |
+| var | `SSH_HOST`, `SSH_USER` | адрес сервера и пользователь |
+| var | `DEPLOY_PATH` | например `/opt/samec` |
+| var | `APP_URL` | `https://staging.example.com` / `https://example.com` (smoke test и URL API для APK) |
+| secret (prod, опц.) | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | подпись release APK |
+
+Образы публикуются в GHCR (`ghcr.io/<owner>/<repo>/{api,bot,web,admin,backup}`); сервер логинится одноразовым `GITHUB_TOKEN` во время деплоя.
+
+## Бэкапы
+
+Сервис `backup` по расписанию `BACKUP_SCHEDULE` (cron, UTC) делает `pg_dump` в `DEPLOY_PATH/backups`, проверяет архив, удаляет файлы старше `BACKUP_RETENTION_DAYS`. Перед каждым production-деплоем делается внеочередной бэкап.
+
+* Копия вне сервера: задайте `RCLONE_REMOTE` и `RCLONE_CONFIG_<NAME>_*` (пример для S3/R2 в `.env.example`). **Настоятельно рекомендуется**: бэкап на том же диске не спасёт при потере сервера.
+* Мониторинг: `BACKUP_HEALTHCHECK_URL` (например healthchecks.io) получает `/start`, успех и `/fail`.
+* Вручную: `docker compose exec backup backup.sh`
+* Список: `docker compose exec backup restore.sh --list`
+* Восстановление (перед ним автоматически делается страховочный бэкап):
+  `docker compose exec backup restore.sh /backups/samec_20260101T030000Z.dump`, затем `docker compose restart api`.
+
+Проверяйте восстановление на staging хотя бы раз в месяц.

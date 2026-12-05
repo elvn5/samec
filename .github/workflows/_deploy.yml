@@ -1,0 +1,75 @@
+name: Deploy
+
+# Reusable: copies the stack definition to the server and rolls it to the given image tag.
+# Per GitHub Environment configure:
+#   secrets: SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS (output of `ssh-keyscan <host>`)
+#   vars:    SSH_HOST, SSH_USER, DEPLOY_PATH (e.g. /opt/samec), APP_URL (e.g. https://staging.example.com)
+on:
+  workflow_call:
+    inputs:
+      environment:
+        required: true
+        type: string
+      image_tag:
+        required: true
+        type: string
+      pre_backup:
+        description: Run a database backup before switching versions
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  packages: read
+
+jobs:
+  deploy:
+    name: Deploy ${{ inputs.image_tag }} to ${{ inputs.environment }}
+    runs-on: ubuntu-latest
+    environment:
+      name: ${{ inputs.environment }}
+      url: ${{ vars.APP_URL }}
+    concurrency:
+      group: deploy-${{ inputs.environment }}
+      cancel-in-progress: false
+    env:
+      SSH_TARGET: ${{ vars.SSH_USER }}@${{ vars.SSH_HOST }}
+      DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Configure SSH
+        env:
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+          SSH_KNOWN_HOSTS: ${{ secrets.SSH_KNOWN_HOSTS }}
+        run: |
+          install -m 700 -d ~/.ssh
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/id_deploy && chmod 600 ~/.ssh/id_deploy
+          printf '%s\n' "$SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          printf 'Host *\n  IdentityFile ~/.ssh/id_deploy\n  IdentitiesOnly yes\n  ServerAliveInterval 30\n' > ~/.ssh/config
+
+      - name: Upload stack files
+        run: |
+          ssh "$SSH_TARGET" "mkdir -p '$DEPLOY_PATH/infra/caddy' '$DEPLOY_PATH/backups'"
+          scp docker-compose.yml .env.example scripts/deploy.sh "$SSH_TARGET:$DEPLOY_PATH/"
+          scp infra/caddy/Caddyfile "$SSH_TARGET:$DEPLOY_PATH/infra/caddy/Caddyfile"
+
+      - name: Roll out
+        env:
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          registry="ghcr.io/${GITHUB_REPOSITORY,,}"
+          # The registry token goes through stdin so it never appears in the remote process list.
+          printf '%s' "$GHCR_TOKEN" | ssh "$SSH_TARGET" \
+            "cd '$DEPLOY_PATH' && chmod +x deploy.sh && GHCR_TOKEN=\$(cat) GHCR_USER='${{ github.actor }}' \
+             IMAGE_TAG='${{ inputs.image_tag }}' REGISTRY='$registry' PRE_BACKUP='${{ inputs.pre_backup && '1' || '0' }}' ./deploy.sh"
+
+      - name: Smoke test
+        if: vars.APP_URL != ''
+        run: |
+          for i in $(seq 20); do
+            if curl -fsS "${{ vars.APP_URL }}/api/v1/health"; then echo; echo "healthy"; exit 0; fi
+            sleep 5
+          done
+          echo "::error::${{ vars.APP_URL }} is not healthy after deploy"
+          exit 1

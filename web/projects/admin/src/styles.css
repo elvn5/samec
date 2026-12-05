@@ -1,0 +1,16 @@
+.shell { display: grid; grid-template-columns: 220px 1fr; min-height: 100vh; }
+.sidebar { background: var(--surface); border-right: 1px solid var(--border); padding: 16px; display: flex; flex-direction: column; gap: 4px; }
+.sidebar .brand { font-weight: 700; margin-bottom: 12px; }
+.sidebar a { color: var(--text); text-decoration: none; padding: 6px 10px; border-radius: 6px; font-size: 14px; }
+.sidebar a.active { background: var(--primary); color: var(--primary-text); }
+.sidebar h4 { margin: 16px 0 4px; font-size: 12px; text-transform: uppercase; color: var(--muted); }
+.content { padding: 24px; overflow-x: auto; }
+.stats { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); gap: 12px; }
+.stat b { display: block; font-size: 28px; }
+.table-wrap { overflow-x: auto; }
+td.cell { max-width: 280px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-family: ui-monospace, monospace; font-size: 13px; }
+td.null { color: var(--muted); font-style: italic; }
+th.sortable { cursor: pointer; }
+dialog { border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); width: min(640px, 92vw); padding: 24px; }
+dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+@media (max-width: 720px) { .shell { grid-template-columns: 1fr; } }
