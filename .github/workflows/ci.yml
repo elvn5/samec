@@ -79,7 +79,7 @@ jobs:
           ADMIN_TOKEN=$(json -X POST $API/auth/login -d '{"email":"admin@example.com","password":"admin-password"}' | jq -r .accessToken)
           AUTH="Authorization: Bearer $ADMIN_TOKEN"
           json $API/admin/tables -H "$AUTH" | jq -e 'map(.name) | index("users") != null'
-          json $API/admin/tables/sessions -H "$AUTH" | jq -e '[.columns[] | select(.name == "refresh_token_hash")] | length == 0'
+          json $API/admin/tables/sessions -H "$AUTH" | jq -e '[.columns[] | select(.name | endswith("token_hash")) | .hidden] | length == 2 and all'
           json "$API/admin/tables/users/rows?q=ci@&sort=email&order=asc" -H "$AUTH" | jq -e '.total == 1 and (.rows[0] | has("password_hash") | not)'
           USER_ID=$(json "$API/admin/tables/users/rows?q=ci@" -H "$AUTH" | jq -r '.rows[0].id')
           json -X PATCH $API/admin/tables/users/rows/$USER_ID -H "$AUTH" -d '{"name":"Renamed","telegram_chat_id":"123"}' | jq -e '.name == "Renamed" and .telegram_chat_id == 123'
