@@ -42,7 +42,7 @@ class ApiClientTest {
 
         assertEquals("Alice", r.user.name)
         assertEquals(Tokens("a1", "r1"), store.tokens)
-        assertTrue(api.isSignedIn)
+        assertTrue(api.signedIn.value)
     }
 
     @Test
@@ -104,6 +104,39 @@ class ApiClientTest {
 
         assertEquals(401, e.status)
         assertEquals("invalid email or password", e.message)
-        assertFalse(api.isSignedIn)
+        assertFalse(api.signedIn.value)
+    }
+
+    @Test
+    fun logoutSignsOutLocallyEvenWhenTheServerIsUnreachable() = runTest {
+        val engine = MockEngine { throw IllegalStateException("offline") }
+        val store = MemoryTokenStore(Tokens("a1", "r1"))
+        val api = ApiClient("https://api.test", store, engine)
+
+        api.logout()
+
+        assertNull(store.tokens)
+        assertFalse(api.signedIn.value)
+    }
+
+    @Test
+    fun logoutWithAnExpiredAccessTokenRefreshesThenRevokes() = runTest {
+        val calls = mutableListOf<String>()
+        val engine = MockEngine { req ->
+            calls += "${req.url.encodedPath} ${req.headers[HttpHeaders.Authorization]}"
+            when {
+                req.url.encodedPath.endsWith("refresh") -> respond(authJson("a2", "r2"), HttpStatusCode.OK, jsonHeaders)
+                req.headers[HttpHeaders.Authorization] == "Bearer a2" -> respond("", HttpStatusCode.NoContent)
+                else -> respond("""{"error":"expired"}""", HttpStatusCode.Unauthorized, jsonHeaders)
+            }
+        }
+        val store = MemoryTokenStore(Tokens("a1", "r1"))
+        ApiClient("https://api.test", store, engine).logout()
+
+        assertEquals(
+            listOf("/api/v1/auth/logout Bearer a1", "/api/v1/auth/refresh null", "/api/v1/auth/logout Bearer a2"),
+            calls,
+        )
+        assertNull(store.tokens)
     }
 }

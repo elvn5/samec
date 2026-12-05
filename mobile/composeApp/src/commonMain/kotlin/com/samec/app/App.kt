@@ -1,195 +1,136 @@
 package com.samec.app
 
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.safeDrawingPadding
-import androidx.compose.foundation.layout.widthIn
-import androidx.compose.foundation.lazy.LazyColumn
-import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.List
+import androidx.compose.material.icons.filled.Person
+import androidx.compose.material3.Icon
+import androidx.compose.material3.NavigationBar
+import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
-import androidx.compose.material3.darkColorScheme
-import androidx.compose.material3.lightColorScheme
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateListOf
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
-import androidx.compose.ui.unit.dp
-import com.samec.app.data.ApiClient
-import com.samec.app.data.ApiException
-import com.samec.app.data.Note
-import com.samec.app.data.SessionStore
-import com.samec.app.data.User
-import kotlinx.coroutines.launch
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.lifecycle.viewmodel.compose.viewModel
+import androidx.navigation.NavDestination.Companion.hasRoute
+import androidx.navigation.NavGraph.Companion.findStartDestination
+import androidx.navigation.NavHostController
+import androidx.navigation.compose.NavHost
+import androidx.navigation.compose.composable
+import androidx.navigation.compose.currentBackStackEntryAsState
+import androidx.navigation.compose.rememberNavController
+import androidx.navigation.toRoute
+import com.samec.app.data.AppContainer
+import com.samec.app.resources.Res
+import com.samec.app.resources.tab_notes
+import com.samec.app.resources.tab_profile
+import com.samec.app.ui.SamecTheme
+import com.samec.app.ui.auth.AuthViewModel
+import com.samec.app.ui.auth.ForgotPasswordScreen
+import com.samec.app.ui.auth.LoginScreen
+import com.samec.app.ui.auth.RegisterScreen
+import com.samec.app.ui.notes.NoteEditorScreen
+import com.samec.app.ui.notes.NoteEditorViewModel
+import com.samec.app.ui.notes.NotesScreen
+import com.samec.app.ui.notes.NotesViewModel
+import com.samec.app.ui.profile.ProfileScreen
+import com.samec.app.ui.profile.ProfileViewModel
+import kotlinx.serialization.Serializable
+import org.jetbrains.compose.resources.stringResource
 
+@Serializable private data object LoginRoute
+@Serializable private data object RegisterRoute
+@Serializable private data class ForgotPasswordRoute(val email: String = "")
+@Serializable private data object NotesRoute
+@Serializable private data class NoteEditorRoute(val id: String? = null)
+@Serializable private data object ProfileRoute
+
+/**
+ * Root composable. Signed-out and signed-in users get separate navigation graphs, so signing out
+ * (or the server revoking the session) drops the whole signed-in back stack.
+ */
 @Composable
-fun App() {
-    val api = remember { ApiClient(apiBaseUrl, SessionStore()) }
-    var signedIn by remember { mutableStateOf(api.isSignedIn) }
-    val scope = rememberCoroutineScope()
-
-    val scheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
-    MaterialTheme(colorScheme = scheme) {
-        Surface(modifier = Modifier.fillMaxSize()) {
-            Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                if (!signedIn) {
-                    AuthScreen(api) { signedIn = true }
-                } else {
-                    NotesScreen(api) {
-                        signedIn = false
-                        scope.launch { api.logout() }
-                    }
-                }
-            }
+fun App(container: AppContainer, appVersion: String = "") {
+    SamecTheme {
+        Surface(Modifier.fillMaxSize()) {
+            val signedIn by container.api.signedIn.collectAsStateWithLifecycle()
+            LaunchedEffect(signedIn) { if (!signedIn) container.clearUserData() }
+            if (signedIn) MainGraph(container, appVersion) else AuthGraph(container)
         }
     }
 }
 
-private fun Throwable.userMessage(): String = when (this) {
-    is ApiException -> message ?: "Error $status"
-    else -> "Network error: ${message ?: this::class.simpleName}"
+@Composable
+private fun AuthGraph(container: AppContainer) {
+    val nav = rememberNavController()
+    NavHost(nav, startDestination = LoginRoute) {
+        composable<LoginRoute> {
+            LoginScreen(
+                viewModel { AuthViewModel(container.api) },
+                onRegister = { nav.navigate(RegisterRoute) { launchSingleTop = true } },
+                onForgotPassword = { nav.navigate(ForgotPasswordRoute(it)) },
+            )
+        }
+        composable<RegisterRoute> {
+            RegisterScreen(viewModel { AuthViewModel(container.api) }, onLogin = { nav.popBackStack() })
+        }
+        composable<ForgotPasswordRoute> { entry ->
+            ForgotPasswordScreen(
+                viewModel { AuthViewModel(container.api) },
+                initialEmail = entry.toRoute<ForgotPasswordRoute>().email,
+                onBack = { nav.popBackStack() },
+            )
+        }
+    }
 }
 
 @Composable
-private fun AuthScreen(api: ApiClient, onAuthenticated: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    var registerMode by remember { mutableStateOf(false) }
-    var name by remember { mutableStateOf("") }
-    var email by remember { mutableStateOf("") }
-    var password by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-    var busy by remember { mutableStateOf(false) }
+private fun MainGraph(container: AppContainer, appVersion: String) {
+    val nav = rememberNavController()
+    val bottomBar: @Composable () -> Unit = { BottomBar(nav) }
+    NavHost(nav, startDestination = NotesRoute) {
+        composable<NotesRoute> {
+            NotesScreen(
+                viewModel { NotesViewModel(container) },
+                onOpen = { nav.navigate(NoteEditorRoute(it.id)) },
+                onCreate = { nav.navigate(NoteEditorRoute()) },
+                bottomBar = bottomBar,
+            )
+        }
+        composable<NoteEditorRoute> { entry ->
+            val id = entry.toRoute<NoteEditorRoute>().id
+            NoteEditorScreen(viewModel { NoteEditorViewModel(id, container.notes) }, onClose = { nav.popBackStack() })
+        }
+        composable<ProfileRoute> {
+            ProfileScreen(viewModel { ProfileViewModel(container) }, appVersion, bottomBar)
+        }
+    }
+}
 
-    Column(
-        modifier = Modifier.fillMaxSize(),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Column(Modifier.widthIn(max = 400.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Text(if (registerMode) "Create account" else "Sign in", style = MaterialTheme.typography.headlineMedium)
-            if (registerMode) {
-                OutlinedTextField(name, { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-            }
-            OutlinedTextField(
-                email, { email = it }, label = { Text("Email") }, singleLine = true,
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            OutlinedTextField(
-                password, { password = it }, label = { Text("Password") }, singleLine = true,
-                visualTransformation = PasswordVisualTransformation(),
-                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
-                modifier = Modifier.fillMaxWidth(),
-            )
-            error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-            Button(
-                enabled = !busy && email.isNotBlank() && password.isNotBlank(),
-                modifier = Modifier.fillMaxWidth(),
+@Composable
+private fun BottomBar(nav: NavHostController) {
+    val entry by nav.currentBackStackEntryAsState()
+    val destination = entry?.destination
+    NavigationBar {
+        listOf(
+            Triple(NotesRoute, Icons.AutoMirrored.Filled.List, Res.string.tab_notes),
+            Triple(ProfileRoute, Icons.Filled.Person, Res.string.tab_profile),
+        ).forEach { (route, icon, label) ->
+            NavigationBarItem(
+                selected = destination?.hasRoute(route::class) == true,
                 onClick = {
-                    busy = true
-                    error = null
-                    scope.launch {
-                        try {
-                            if (registerMode) api.register(email, password, name) else api.login(email, password)
-                            onAuthenticated()
-                        } catch (e: Throwable) {
-                            error = e.userMessage()
-                        } finally {
-                            busy = false
-                        }
+                    nav.navigate(route) {
+                        popUpTo(nav.graph.findStartDestination().id) { saveState = true }
+                        launchSingleTop = true
+                        restoreState = true
                     }
                 },
-            ) { Text(if (registerMode) "Sign up" else "Sign in") }
-            TextButton(onClick = { registerMode = !registerMode }, modifier = Modifier.fillMaxWidth()) {
-                Text(if (registerMode) "I already have an account" else "Create an account")
-            }
-        }
-    }
-}
-
-@Composable
-private fun NotesScreen(api: ApiClient, onLogout: () -> Unit) {
-    val scope = rememberCoroutineScope()
-    val notes = remember { mutableStateListOf<Note>() }
-    var user by remember { mutableStateOf<User?>(null) }
-    var title by remember { mutableStateOf("") }
-    var body by remember { mutableStateOf("") }
-    var error by remember { mutableStateOf<String?>(null) }
-
-    LaunchedEffect(Unit) {
-        try {
-            user = api.me()
-            notes.clear()
-            notes.addAll(api.notes())
-        } catch (e: ApiException) {
-            if (e.status == 401) onLogout() else error = e.userMessage()
-        } catch (e: Throwable) {
-            error = e.userMessage()
-        }
-    }
-
-    Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(user?.let { it.name.ifBlank { it.email } } ?: "…", style = MaterialTheme.typography.titleLarge)
-            Spacer(Modifier.weight(1f))
-            TextButton(onClick = onLogout) { Text("Sign out") }
-        }
-        OutlinedTextField(title, { title = it }, label = { Text("Title") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(body, { body = it }, label = { Text("Text") }, modifier = Modifier.fillMaxWidth())
-        Button(
-            enabled = title.isNotBlank(),
-            onClick = {
-                scope.launch {
-                    try {
-                        notes.add(0, api.createNote(title, body))
-                        title = ""
-                        body = ""
-                    } catch (e: Throwable) {
-                        error = e.userMessage()
-                    }
-                }
-            },
-        ) { Text("Add note") }
-        error?.let { Text(it, color = MaterialTheme.colorScheme.error) }
-
-        LazyColumn(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            items(notes, key = { it.id }) { note ->
-                Card(Modifier.fillMaxWidth()) {
-                    Column(Modifier.padding(12.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                            Text(note.title, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                            TextButton(onClick = {
-                                scope.launch {
-                                    runCatching { api.deleteNote(note.id) }
-                                        .onSuccess { notes.remove(note) }
-                                        .onFailure { error = it.userMessage() }
-                                }
-                            }) { Text("Delete") }
-                        }
-                        if (note.body.isNotBlank()) Text(note.body)
-                    }
-                }
-            }
+                icon = { Icon(icon, contentDescription = null) },
+                label = { Text(stringResource(label)) },
+            )
         }
     }
 }

@@ -165,11 +165,18 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: "8.14.3"
-      - name: Unit tests + debug APK
+      - name: Unit tests, Android lint, debug APK
         working-directory: mobile
-        run: gradle --no-daemon :composeApp:testDebugUnitTest :composeApp:assembleDebug
+        run: ./gradlew --no-daemon :composeApp:testStagingDebugUnitTest :composeApp:lintStagingDebug :composeApp:assembleStagingDebug
+      - name: Release build (R8) compiles
+        working-directory: mobile
+        run: ./gradlew --no-daemon :composeApp:assembleStagingRelease
+      - name: Lint report
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: android-lint
+          path: mobile/composeApp/build/reports/lint-results-*.html
 
   infra:
     name: Compose, Caddy, scripts

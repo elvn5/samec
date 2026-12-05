@@ -75,16 +75,31 @@ cd web && npx ng test web --watch=false && npx ng test admin --watch=false
 cd mobile && ./gradlew :composeApp:testDebugUnitTest
 ```
 
-### Мобильное приложение
+### Мобильное приложение (Android)
+
+Нужны JDK 17 и Android SDK (или Android Studio). Сборки различаются бэкендом (product flavor) и ставятся рядом друг с другом:
+
+| Flavor | applicationId | API |
+|---|---|---|
+| `local` | `com.samec.app.local` | `http://10.0.2.2:8080` — API на этой машине, видимый из эмулятора |
+| `staging` | `com.samec.app.staging` | `https://131.222.133.200.sslip.io` (`-Papi.stagingUrl=...`) |
+| `production` | `com.samec.app` | обязателен `-Papi.productionUrl=https://...` |
 
 ```bash
 cd mobile
-gradle wrapper --gradle-version 8.14.3   # один раз: создаёт gradlew (закоммитьте gradlew*, gradle/wrapper/*)
-./gradlew :composeApp:installDebug       # Android, API по умолчанию http://10.0.2.2:8080
-./gradlew :composeApp:assembleRelease -Papi.baseUrl=https://example.com
-
-cd iosApp && xcodegen && open iosApp.xcodeproj   # iOS, API по умолчанию http://localhost:8080
+./gradlew :composeApp:installLocalDebug          # на эмулятор/телефон, API из docker compose
+./gradlew :composeApp:installStagingDebug        # против staging
+./gradlew :composeApp:testStagingDebugUnitTest :composeApp:lintStagingDebug
 ```
+
+- Токены хранятся зашифрованными ключом из Android Keystore и не попадают в бэкапы.
+- Язык интерфейса: русский или английский по настройкам телефона (Android 13+: язык приложения отдельно). Строки — `composeApp/src/commonMain/composeResources/values*/strings.xml`.
+- Каждый push в `main` собирает подписанный staging-APK: он в пре-релизе [android-staging](../../releases/tag/android-staging) (скачать на телефон и установить).
+- Тег `vX.Y.Z` собирает подписанные APK и AAB для Google Play (R8, `versionCode` = номер запуска workflow) и прикладывает их к GitHub-релизу.
+
+**Ключ подписи** (upload key) лежит в секретах репозитория `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD`; оригинал и пароль — у владельца вне репозитория. Его потеря означает, что обновлять приложение в Google Play можно будет только через сброс ключа в Play Console, так что храните копию в надёжном месте. Для Google Play включите Play App Signing: этот ключ станет upload-ключом.
+
+iOS пока не доведён: `cd mobile/iosApp && xcodegen && open iosApp.xcodeproj` (API по умолчанию `http://localhost:8080`).
 
 ## API (кратко)
 

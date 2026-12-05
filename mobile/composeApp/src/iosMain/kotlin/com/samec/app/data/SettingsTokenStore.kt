@@ -2,16 +2,8 @@ package com.samec.app.data
 
 import com.russhwolf.settings.Settings
 
-/** Where [ApiClient] keeps the token pair. */
-interface TokenStore {
-    var tokens: Tokens?
-}
-
-/** In-memory store for tests and previews. */
-class MemoryTokenStore(override var tokens: Tokens? = null) : TokenStore
-
-/** Persists the token pair (SharedPreferences on Android, NSUserDefaults on iOS). */
-class SessionStore(private val settings: Settings = Settings()) : TokenStore {
+/** NSUserDefaults-backed store. TODO(ios): move to the Keychain before an iOS release. */
+class SettingsTokenStore(private val settings: Settings = Settings()) : TokenStore {
     override var tokens: Tokens?
         get() {
             val access = settings.getStringOrNull(KEY_ACCESS) ?: return null
@@ -28,13 +20,8 @@ class SessionStore(private val settings: Settings = Settings()) : TokenStore {
             }
         }
 
-    init {
-        settings.remove(LEGACY_KEY_TOKEN) // single-token format from before refresh tokens
-    }
-
     private companion object {
         const val KEY_ACCESS = "auth.accessToken"
         const val KEY_REFRESH = "auth.refreshToken"
-        const val LEGACY_KEY_TOKEN = "auth.token"
     }
 }

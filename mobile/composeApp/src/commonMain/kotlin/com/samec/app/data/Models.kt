@@ -2,6 +2,8 @@ package com.samec.app.data
 
 import kotlinx.serialization.Serializable
 
+// Mirrors components.schemas in services/api/openapi/openapi.yaml.
+
 @Serializable
 data class User(
     val id: String,
@@ -11,6 +13,7 @@ data class User(
     val emailVerifiedAt: String? = null,
     val telegramChatId: Long? = null,
     val telegramUsername: String? = null,
+    val createdAt: String = "",
 )
 
 @Serializable
@@ -32,6 +35,25 @@ data class Note(
     val title: String,
     val body: String = "",
     val createdAt: String,
+    val updatedAt: String = createdAt,
+)
+
+@Serializable
+data class Session(
+    val id: String,
+    val userAgent: String = "",
+    val ip: String = "",
+    val createdAt: String,
+    val lastUsedAt: String,
+    val expiresAt: String,
+    val current: Boolean = false,
+)
+
+@Serializable
+data class TelegramLink(
+    val code: String,
+    val expiresIn: Int,
+    val url: String? = null,
 )
 
 @Serializable
@@ -42,6 +64,15 @@ internal data class RegisterRequest(val email: String, val password: String, val
 
 @Serializable
 internal data class RefreshRequest(val refreshToken: String)
+
+@Serializable
+internal data class EmailRequest(val email: String)
+
+@Serializable
+internal data class UpdateMeRequest(val name: String)
+
+@Serializable
+internal data class ChangePasswordRequest(val currentPassword: String, val newPassword: String)
 
 @Serializable
 internal data class NoteRequest(val title: String, val body: String)

@@ -174,7 +174,17 @@ export class ProfilePage {
 
 export function describeUserAgent(ua: string): string {
   if (!ua) return 'Unknown device';
-  if (/samec-mobile|ktor/i.test(ua)) return 'Mobile app';
+  const app = /samec-mobile\/\S+\s*\(([^)]*)\)/.exec(ua);
+  if (app) {
+    const details = app[1]
+      .split(';')
+      .map((p) => p.trim())
+      .filter(Boolean)
+      .reverse()
+      .join(', ');
+    return details ? `Samec app · ${details}` : 'Samec app';
+  }
+  if (/samec-mobile|ktor/i.test(ua)) return 'Samec app';
   const browser = /Edg\//.test(ua)
     ? 'Edge'
     : /OPR\//.test(ua)

@@ -138,7 +138,10 @@ describe('web app', () => {
     expect(describeUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit Version/18.0 Safari/604.1')).toBe(
       'Safari on iOS',
     );
-    expect(describeUserAgent('samec-mobile/1.0 (Android)')).toBe('Mobile app');
+    expect(describeUserAgent('samec-mobile/1.2.0 (Android 15; Google Pixel 7)')).toBe(
+      'Samec app · Google Pixel 7, Android 15',
+    );
+    expect(describeUserAgent('samec-mobile/1.0')).toBe('Samec app');
     expect(describeUserAgent('')).toBe('Unknown device');
   });
 });

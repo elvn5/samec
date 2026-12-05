@@ -74,19 +74,17 @@ jobs:
           distribution: temurin
           java-version: 17
       - uses: gradle/actions/setup-gradle@v5
-        with:
-          gradle-version: "8.14.3"
       - name: Decode keystore
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
         run: |
-          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
-            echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
-          else
-            echo "::warning::ANDROID_KEYSTORE_BASE64 is not set: the release APK will be unsigned"
+          if [ -z "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "::error::ANDROID_KEYSTORE_BASE64 is not set: cannot sign the release"
+            exit 1
           fi
-      - name: Build release APK
+          echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/release.jks"
+          echo "ANDROID_KEYSTORE_PATH=$RUNNER_TEMP/release.jks" >> "$GITHUB_ENV"
+      - name: Build signed release APK and AAB
         working-directory: mobile
         env:
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -94,14 +92,17 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           tag="${{ needs.guard.outputs.tag }}"
-          gradle --no-daemon :composeApp:assembleRelease \
-            -Papi.baseUrl="${{ vars.APP_URL }}" \
+          ./gradlew --no-daemon :composeApp:assembleProductionRelease :composeApp:bundleProductionRelease \
+            -Papi.productionUrl="${{ vars.APP_URL }}" \
             -PversionName="${tag#v}" \
             -PversionCode="${{ github.run_number }}"
+          mkdir -p "$RUNNER_TEMP/android"
+          cp composeApp/build/outputs/apk/production/release/*.apk "$RUNNER_TEMP/android/samec-${tag}.apk"
+          cp composeApp/build/outputs/bundle/productionRelease/*.aab "$RUNNER_TEMP/android/samec-${tag}.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: android-release
-          path: mobile/composeApp/build/outputs/apk/release/*.apk
+          path: ${{ runner.temp }}/android/*
 
   release:
     name: GitHub release
@@ -116,5 +117,5 @@ jobs:
       - env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
         run: |
-          gh release create "${{ needs.guard.outputs.tag }}" dist/*.apk \
+          gh release create "${{ needs.guard.outputs.tag }}" dist/*.apk dist/*.aab \
             --repo "$GITHUB_REPOSITORY" --generate-notes --verify-tag
