@@ -15,10 +15,16 @@ data class User(
 
 @Serializable
 data class AuthResponse(
-    val token: String,
-    val expiresAt: String,
+    val accessToken: String,
+    val accessTokenExpiresAt: String,
+    val refreshToken: String,
+    val refreshTokenExpiresAt: String,
     val user: User,
 )
+
+/** The token pair kept between launches. The refresh token rotates on every use. */
+@Serializable
+data class Tokens(val accessToken: String, val refreshToken: String)
 
 @Serializable
 data class Note(
@@ -33,6 +39,9 @@ internal data class LoginRequest(val email: String, val password: String)
 
 @Serializable
 internal data class RegisterRequest(val email: String, val password: String, val name: String)
+
+@Serializable
+internal data class RefreshRequest(val refreshToken: String)
 
 @Serializable
 internal data class NoteRequest(val title: String, val body: String)

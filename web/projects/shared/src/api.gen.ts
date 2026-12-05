@@ -11,6 +11,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Liveness probe */
         get: operations["healthz"];
         put?: never;
         post?: never;
@@ -27,6 +28,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Readiness probe (checks the database) */
         get: operations["readyz"];
         put?: never;
         post?: never;
@@ -43,6 +45,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Health check through the public prefix */
         get: operations["health"];
         put?: never;
         post?: never;
@@ -78,6 +81,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Create an account and sign in */
         post: operations["register"];
         delete?: never;
         options?: never;
@@ -94,6 +98,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Sign in with email and password */
         post: operations["login"];
         delete?: never;
         options?: never;
@@ -148,6 +153,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Confirm an email address */
         post: operations["verifyEmail"];
         delete?: never;
         options?: never;
@@ -164,6 +170,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Send the verification email again */
         post: operations["resendVerification"];
         delete?: never;
         options?: never;
@@ -180,6 +187,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Request a password reset email */
         post: operations["forgotPassword"];
         delete?: never;
         options?: never;
@@ -196,7 +204,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Sets a new password and revokes all sessions of the user. */
+        /**
+         * Set a new password with a reset token
+         * @description Sets a new password and revokes all sessions of the user.
+         */
         post: operations["resetPassword"];
         delete?: never;
         options?: never;
@@ -211,12 +222,14 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Current user */
         get: operations["getMe"];
         put?: never;
         post?: never;
         delete?: never;
         options?: never;
         head?: never;
+        /** Update the current user */
         patch: operations["updateMe"];
         trace?: never;
     };
@@ -229,7 +242,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** @description Changes the password and revokes all other sessions. */
+        /**
+         * Change the password (signs out other devices)
+         * @description Changes the password and revokes all other sessions.
+         */
         post: operations["changePassword"];
         delete?: never;
         options?: never;
@@ -244,6 +260,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Signed-in devices of the current user */
         get: operations["listSessions"];
         put?: never;
         post?: never;
@@ -264,6 +281,7 @@ export interface paths {
         get?: never;
         put?: never;
         post?: never;
+        /** Sign out one device */
         delete: operations["revokeSession"];
         options?: never;
         head?: never;
@@ -279,7 +297,9 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Create a Telegram link code */
         post: operations["createTelegramLink"];
+        /** Unlink Telegram */
         delete: operations["unlinkTelegram"];
         options?: never;
         head?: never;
@@ -293,8 +313,10 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** List notes */
         get: operations["listNotes"];
         put?: never;
+        /** Create a note */
         post: operations["createNote"];
         delete?: never;
         options?: never;
@@ -312,8 +334,10 @@ export interface paths {
             cookie?: never;
         };
         get?: never;
+        /** Update a note */
         put: operations["updateNote"];
         post?: never;
+        /** Delete a note */
         delete: operations["deleteNote"];
         options?: never;
         head?: never;
@@ -327,6 +351,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Service statistics */
         get: operations["adminStats"];
         put?: never;
         post?: never;
@@ -343,6 +368,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** List browsable tables */
         get: operations["adminTables"];
         put?: never;
         post?: never;
@@ -359,6 +385,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Describe a table */
         get: operations["adminTable"];
         put?: never;
         post?: never;
@@ -377,8 +404,10 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** List rows */
         get: operations["adminRows"];
         put?: never;
+        /** Insert a row */
         post: operations["adminInsert"];
         delete?: never;
         options?: never;
@@ -396,12 +425,15 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** Get a row */
         get: operations["adminGet"];
         put?: never;
         post?: never;
+        /** Delete a row */
         delete: operations["adminDelete"];
         options?: never;
         head?: never;
+        /** Update a row */
         patch: operations["adminUpdate"];
         trace?: never;
     };
@@ -414,6 +446,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Send a Telegram message to a user */
         post: operations["adminNotifyUser"];
         delete?: never;
         options?: never;
@@ -430,6 +463,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
+        /** Link a Telegram chat with a code */
         post: operations["internalTelegramLink"];
         delete?: never;
         options?: never;
@@ -446,9 +480,11 @@ export interface paths {
             };
             cookie?: never;
         };
+        /** User linked to a chat */
         get: operations["internalTelegramUser"];
         put?: never;
         post?: never;
+        /** Unlink a chat */
         delete: operations["internalTelegramUnlink"];
         options?: never;
         head?: never;
@@ -462,6 +498,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
+        /** Service statistics for the bot */
         get: operations["internalStats"];
         put?: never;
         post?: never;
@@ -841,7 +878,7 @@ export interface operations {
             };
         };
         responses: {
-            /** @description Accepted (always */
+            /** @description Accepted (always, to not reveal registered emails) */
             202: {
                 headers: {
                     [name: string]: unknown;

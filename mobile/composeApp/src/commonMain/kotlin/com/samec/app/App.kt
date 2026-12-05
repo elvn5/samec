@@ -44,23 +44,20 @@ import kotlinx.coroutines.launch
 
 @Composable
 fun App() {
-    val session = remember { SessionStore() }
-    var token by remember { mutableStateOf(session.token) }
-    val api = remember { ApiClient(apiBaseUrl, tokenProvider = { session.token }) }
+    val api = remember { ApiClient(apiBaseUrl, SessionStore()) }
+    var signedIn by remember { mutableStateOf(api.isSignedIn) }
+    val scope = rememberCoroutineScope()
 
     val scheme = if (isSystemInDarkTheme()) darkColorScheme() else lightColorScheme()
     MaterialTheme(colorScheme = scheme) {
         Surface(modifier = Modifier.fillMaxSize()) {
             Column(Modifier.safeDrawingPadding().padding(16.dp)) {
-                if (token == null) {
-                    AuthScreen(api) { newToken ->
-                        session.token = newToken
-                        token = newToken
-                    }
+                if (!signedIn) {
+                    AuthScreen(api) { signedIn = true }
                 } else {
                     NotesScreen(api) {
-                        session.token = null
-                        token = null
+                        signedIn = false
+                        scope.launch { api.logout() }
                     }
                 }
             }
@@ -74,7 +71,7 @@ private fun Throwable.userMessage(): String = when (this) {
 }
 
 @Composable
-private fun AuthScreen(api: ApiClient, onAuthenticated: (String) -> Unit) {
+private fun AuthScreen(api: ApiClient, onAuthenticated: () -> Unit) {
     val scope = rememberCoroutineScope()
     var registerMode by remember { mutableStateOf(false) }
     var name by remember { mutableStateOf("") }
@@ -113,8 +110,8 @@ private fun AuthScreen(api: ApiClient, onAuthenticated: (String) -> Unit) {
                     error = null
                     scope.launch {
                         try {
-                            val r = if (registerMode) api.register(email, password, name) else api.login(email, password)
-                            onAuthenticated(r.token)
+                            if (registerMode) api.register(email, password, name) else api.login(email, password)
+                            onAuthenticated()
                         } catch (e: Throwable) {
                             error = e.userMessage()
                         } finally {

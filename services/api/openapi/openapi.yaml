@@ -29,6 +29,7 @@ paths:
     get:
       tags: [system]
       operationId: healthz
+      summary: Liveness probe
       security: []
       responses:
         "200": { $ref: "#/components/responses/StatusOk" }
@@ -36,6 +37,7 @@ paths:
     get:
       tags: [system]
       operationId: readyz
+      summary: Readiness probe (checks the database)
       security: []
       responses:
         "200": { $ref: "#/components/responses/StatusOk" }
@@ -44,6 +46,7 @@ paths:
     get:
       tags: [system]
       operationId: health
+      summary: Health check through the public prefix
       security: []
       responses:
         "200": { $ref: "#/components/responses/StatusOk" }
@@ -66,6 +69,7 @@ paths:
     post:
       tags: [auth]
       operationId: register
+      summary: Create an account and sign in
       security: []
       requestBody:
         required: true
@@ -81,6 +85,7 @@ paths:
     post:
       tags: [auth]
       operationId: login
+      summary: Sign in with email and password
       security: []
       requestBody:
         required: true
@@ -122,6 +127,7 @@ paths:
     post:
       tags: [auth]
       operationId: verifyEmail
+      summary: Confirm an email address
       security: []
       requestBody:
         required: true
@@ -135,6 +141,7 @@ paths:
     post:
       tags: [auth]
       operationId: resendVerification
+      summary: Send the verification email again
       responses:
         "202": { description: Accepted }
         "401": { $ref: "#/components/responses/Error" }
@@ -142,6 +149,7 @@ paths:
     post:
       tags: [auth]
       operationId: forgotPassword
+      summary: Request a password reset email
       security: []
       requestBody:
         required: true
@@ -149,12 +157,13 @@ paths:
           application/json:
             schema: { $ref: "#/components/schemas/ForgotPasswordRequest" }
       responses:
-        "202": { description: Accepted (always, to not reveal registered emails) }
+        "202": { description: "Accepted (always, to not reveal registered emails)" }
         "400": { $ref: "#/components/responses/Error" }
   /api/v1/auth/reset-password:
     post:
       tags: [auth]
       operationId: resetPassword
+      summary: Set a new password with a reset token
       description: Sets a new password and revokes all sessions of the user.
       security: []
       requestBody:
@@ -171,6 +180,7 @@ paths:
     get:
       tags: [me]
       operationId: getMe
+      summary: Current user
       responses:
         "200":
           description: Current user
@@ -181,6 +191,7 @@ paths:
     patch:
       tags: [me]
       operationId: updateMe
+      summary: Update the current user
       requestBody:
         required: true
         content:
@@ -198,6 +209,7 @@ paths:
     post:
       tags: [me]
       operationId: changePassword
+      summary: Change the password (signs out other devices)
       description: Changes the password and revokes all other sessions.
       requestBody:
         required: true
@@ -212,6 +224,7 @@ paths:
     get:
       tags: [me]
       operationId: listSessions
+      summary: Signed-in devices of the current user
       responses:
         "200":
           description: Active sessions, newest first
@@ -232,6 +245,7 @@ paths:
     delete:
       tags: [me]
       operationId: revokeSession
+      summary: Sign out one device
       parameters:
         - { $ref: "#/components/parameters/Id" }
       responses:
@@ -242,6 +256,7 @@ paths:
     post:
       tags: [me]
       operationId: createTelegramLink
+      summary: Create a Telegram link code
       responses:
         "200":
           description: One-time link code
@@ -252,6 +267,7 @@ paths:
     delete:
       tags: [me]
       operationId: unlinkTelegram
+      summary: Unlink Telegram
       responses:
         "204": { description: Unlinked }
         "401": { $ref: "#/components/responses/Error" }
@@ -261,6 +277,7 @@ paths:
     get:
       tags: [notes]
       operationId: listNotes
+      summary: List notes
       parameters:
         - name: limit
           in: query
@@ -277,6 +294,7 @@ paths:
     post:
       tags: [notes]
       operationId: createNote
+      summary: Create a note
       requestBody:
         required: true
         content:
@@ -296,6 +314,7 @@ paths:
     put:
       tags: [notes]
       operationId: updateNote
+      summary: Update a note
       requestBody:
         required: true
         content:
@@ -313,6 +332,7 @@ paths:
     delete:
       tags: [notes]
       operationId: deleteNote
+      summary: Delete a note
       responses:
         "204": { description: Deleted }
         "401": { $ref: "#/components/responses/Error" }
@@ -323,6 +343,7 @@ paths:
     get:
       tags: [admin]
       operationId: adminStats
+      summary: Service statistics
       responses:
         "200":
           description: Stats
@@ -335,6 +356,7 @@ paths:
     get:
       tags: [admin]
       operationId: adminTables
+      summary: List browsable tables
       responses:
         "200":
           description: Browsable tables
@@ -349,6 +371,7 @@ paths:
     get:
       tags: [admin]
       operationId: adminTable
+      summary: Describe a table
       parameters:
         - { $ref: "#/components/parameters/Table" }
       responses:
@@ -365,6 +388,7 @@ paths:
     get:
       tags: [admin]
       operationId: adminRows
+      summary: List rows
       parameters:
         - { name: page, in: query, schema: { type: integer, minimum: 1, default: 1 } }
         - { name: limit, in: query, schema: { type: integer, minimum: 1, maximum: 200, default: 50 } }
@@ -382,6 +406,7 @@ paths:
     post:
       tags: [admin]
       operationId: adminInsert
+      summary: Insert a row
       requestBody:
         required: true
         content:
@@ -402,6 +427,7 @@ paths:
     get:
       tags: [admin]
       operationId: adminGet
+      summary: Get a row
       responses:
         "200":
           description: Row
@@ -413,6 +439,7 @@ paths:
     patch:
       tags: [admin]
       operationId: adminUpdate
+      summary: Update a row
       requestBody:
         required: true
         content:
@@ -430,6 +457,7 @@ paths:
     delete:
       tags: [admin]
       operationId: adminDelete
+      summary: Delete a row
       responses:
         "204": { description: Deleted }
         "400": { $ref: "#/components/responses/Error" }
@@ -439,6 +467,7 @@ paths:
     post:
       tags: [admin]
       operationId: adminNotifyUser
+      summary: Send a Telegram message to a user
       parameters:
         - { $ref: "#/components/parameters/Id" }
       requestBody:
@@ -458,6 +487,7 @@ paths:
     post:
       tags: [internal]
       operationId: internalTelegramLink
+      summary: Link a Telegram chat with a code
       security: [{ serviceToken: [] }]
       requestBody:
         required: true
@@ -481,6 +511,7 @@ paths:
     get:
       tags: [internal]
       operationId: internalTelegramUser
+      summary: User linked to a chat
       security: [{ serviceToken: [] }]
       responses:
         "200":
@@ -493,6 +524,7 @@ paths:
     delete:
       tags: [internal]
       operationId: internalTelegramUnlink
+      summary: Unlink a chat
       security: [{ serviceToken: [] }]
       responses:
         "204": { description: Unlinked }
@@ -502,6 +534,7 @@ paths:
     get:
       tags: [internal]
       operationId: internalStats
+      summary: Service statistics for the bot
       security: [{ serviceToken: [] }]
       responses:
         "200":

@@ -88,9 +88,13 @@ cd iosApp && xcodegen && open iosApp.xcodeproj   # iOS, API по умолчан�
 
 ## API (кратко)
 
+Полный контракт — [services/api/openapi/openapi.yaml](services/api/openapi/openapi.yaml), он же отдаётся по `GET /api/v1/openapi.yaml`.
+
 | Метод | Путь | Доступ |
 |---|---|---|
 | POST | `/api/v1/auth/register`, `/auth/login` | все (rate limit) |
+| POST | `/api/v1/auth/refresh` (новая пара токенов), `/auth/logout` | все / пользователь |
+| GET/DELETE | `/api/v1/me/sessions[/:id]` — устройства, выход на одном или на всех остальных | пользователь |
 | POST | `/api/v1/auth/verify-email`, `/auth/forgot-password`, `/auth/reset-password` | все |
 | GET/PATCH | `/api/v1/me`; POST `/me/password`; POST/DELETE `/me/telegram` | пользователь |
 | GET/POST/PUT/DELETE | `/api/v1/notes[/:id]` | пользователь |
@@ -99,7 +103,26 @@ cd iosApp && xcodegen && open iosApp.xcodeproj   # iOS, API по умолчан�
 | POST | `/api/v1/admin/users/:id/notify` | admin (сообщение в Telegram) |
 | * | `/internal/*` | только бот, заголовок `X-Service-Token`; Caddy наружу не пропускает |
 
-Админ-панель строит интерфейс по `pg_catalog`: любая новая таблица из миграций сразу появляется в панели. Имена таблиц/колонок проверяются по каталогу, значения передаются параметрами и приводятся Postgres (`$1::text::<тип>`). Колонки `password_hash`/`token_hash` никогда не отдаются; для `users` можно задать `password` — API сохранит хэш. Новые миграции: `services/api/internal/db/migrations/000N_name.sql`, применяются автоматически при старте API.
+Админ-панель строит интерфейс по `pg_catalog`: любая новая таблица из миграций сразу появляется в панели. Имена таблиц/колонок проверяются по каталогу, значения передаются параметрами и приводятся Postgres (`$1::text::<тип>`). Колонки `password_hash`/`token_hash`/`refresh_token_hash` никогда не отдаются; для `users` можно задать `password` — API сохранит хэш. Новые миграции: `services/api/internal/db/migrations/000N_name.sql`, применяются автоматически при старте API.
+
+### Авторизация
+
+Access-токен (JWT, `JWT_TTL`, по умолчанию 15 минут) привязан к сессии в таблице `sessions` и проверяется на каждый запрос, поэтому выход, смена/сброс пароля и понижение роли действуют сразу. Refresh-токен (`REFRESH_TTL`, 30 дней) меняется при каждом `/auth/refresh`; повторное использование старого считается кражей — сессия отзывается целиком. Веб-клиенты и мобильное приложение обновляют пару сами при 401.
+
+### Контракт, кодогенерация и проверки
+
+| Что | Команда | Где проверяется в CI |
+|---|---|---|
+| SQL-запросы → Go (`internal/store/queries` → `sqlcdb`) | `sqlc generate` в `services/api` | `sqlc diff` |
+| OpenAPI → TypeScript (`web/projects/shared/src/api.gen.ts`) | `npm run gen:api` в `web` | `npm run check:api` |
+| Все маршруты gin описаны в спеке и наоборот | `go test ./internal/httpapi` | тесты API |
+| Валидность спеки | `npx @redocly/cli lint openapi/openapi.yaml` | job API |
+| Go-линтер (конфиг `.golangci.yml`) | `golangci-lint run --config ../../.golangci.yml ./...` | job golangci-lint |
+| ESLint / Prettier | `npm run lint`, `npm run format` | job Web |
+
+Интеграционные тесты API работают с настоящим Postgres: `TEST_DATABASE_URL=postgres://... go test ./...` (на каждый тест создаётся отдельная БД с миграциями) или без своего сервера — `SAMEC_EMBEDDED_PG=1 go test ./...` (скачает встроенный Postgres). Без этих переменных интеграционные тесты пропускаются.
+
+Порядок изменения API: миграция → запрос в `queries/*.sql` + `sqlc generate` → хендлер → описание в `openapi.yaml` → `npm run gen:api`.
 
 ## Настройка серверов (staging и production)
 

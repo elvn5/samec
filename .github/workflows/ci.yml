@@ -38,8 +38,19 @@ jobs:
       - name: go.mod / go.sum are tidy
         run: go mod tidy -diff
       - run: go vet ./...
-      - run: go test -race -coverprofile=coverage.out ./...
-      - name: Smoke test against a real Postgres (migrations, auth, admin API)
+      - uses: sqlc-dev/setup-sqlc@v4
+        with:
+          sqlc-version: "1.31.1"
+      - name: sqlc generated code is up to date
+        run: sqlc diff
+      - name: OpenAPI spec is valid
+        run: npx --yes @redocly/cli@2 lint openapi/openapi.yaml
+      - name: Unit + integration tests (real Postgres)
+        env:
+          # testdb creates a fresh, migrated database per test on this server.
+          TEST_DATABASE_URL: postgres://samec:samec@localhost:5432/samec?sslmode=disable
+        run: go test -race -coverprofile=coverage.out ./...
+      - name: Smoke test of the built binary (migrations, auth, refresh, admin API)
         env:
           APP_ENV: test
           DATABASE_URL: postgres://samec:samec@localhost:5432/samec?sslmode=disable
@@ -54,27 +65,57 @@ jobs:
           set -x
           API=localhost:8080/api/v1
           json() { curl -fsS -H 'Content-Type: application/json' "$@"; }
+          code() { curl -s -o /dev/null -w '%{http_code}' -H 'Content-Type: application/json' "$@"; }
 
+          curl -fsS $API/openapi.yaml | grep -q '^openapi: 3'
           json -X POST $API/auth/register -d '{"email":"ci@example.com","password":"password123","name":"CI"}' > /dev/null
-          USER_TOKEN=$(json -X POST $API/auth/login -d '{"email":"ci@example.com","password":"password123"}' | jq -r .token)
+          LOGIN=$(json -X POST $API/auth/login -d '{"email":"ci@example.com","password":"password123"}')
+          USER_TOKEN=$(jq -r .accessToken <<<"$LOGIN")
+          REFRESH=$(jq -r .refreshToken <<<"$LOGIN")
           json $API/me -H "Authorization: Bearer $USER_TOKEN" | jq -e '.email == "ci@example.com"'
           json -X POST $API/notes -H "Authorization: Bearer $USER_TOKEN" -d '{"title":"hello","body":"world"}' | jq -e '.title == "hello"'
-          test "$(curl -s -o /dev/null -w '%{http_code}' $API/admin/tables -H "Authorization: Bearer $USER_TOKEN")" = 403
+          test "$(code $API/admin/tables -H "Authorization: Bearer $USER_TOKEN")" = 403
 
-          ADMIN_TOKEN=$(json -X POST $API/auth/login -d '{"email":"admin@example.com","password":"admin-password"}' | jq -r .token)
+          ADMIN_TOKEN=$(json -X POST $API/auth/login -d '{"email":"admin@example.com","password":"admin-password"}' | jq -r .accessToken)
           AUTH="Authorization: Bearer $ADMIN_TOKEN"
           json $API/admin/tables -H "$AUTH" | jq -e 'map(.name) | index("users") != null'
+          json $API/admin/tables/sessions -H "$AUTH" | jq -e '[.columns[] | select(.name == "refresh_token_hash")] | length == 0'
           json "$API/admin/tables/users/rows?q=ci@&sort=email&order=asc" -H "$AUTH" | jq -e '.total == 1 and (.rows[0] | has("password_hash") | not)'
           USER_ID=$(json "$API/admin/tables/users/rows?q=ci@" -H "$AUTH" | jq -r '.rows[0].id')
           json -X PATCH $API/admin/tables/users/rows/$USER_ID -H "$AUTH" -d '{"name":"Renamed","telegram_chat_id":"123"}' | jq -e '.name == "Renamed" and .telegram_chat_id == 123'
           json -X POST $API/admin/tables/users/rows -H "$AUTH" -d '{"email":"new@example.com","password":"password123","role":"user"}' | jq -e '.email == "new@example.com"'
-          json -X POST $API/auth/login -d '{"email":"new@example.com","password":"password123"}' | jq -e '.token'
-          test "$(curl -s -o /dev/null -w '%{http_code}' -X PATCH $API/admin/tables/users/rows/$USER_ID -H "$AUTH" -H 'Content-Type: application/json' -d '{"id":"x"}')" = 400
-          json $API/admin/stats -H "$AUTH" | jq -e '.users == 3'
+          json -X POST $API/auth/login -d '{"email":"new@example.com","password":"password123"}' | jq -e '.accessToken and .refreshToken'
+          test "$(code -X PATCH $API/admin/tables/users/rows/$USER_ID -H "$AUTH" -d '{"id":"x"}')" = 400
+          json $API/admin/stats -H "$AUTH" | jq -e '.users == 3 and .activeSessions >= 3'
           curl -fsS localhost:8080/internal/stats -H 'X-Service-Token: ci-service-token' | jq -e '.notes == 1'
+
+          # Refresh rotates the pair; replaying the old refresh token revokes the session.
+          NEW=$(json -X POST $API/auth/refresh -d "{\"refreshToken\":\"$REFRESH\"}")
+          json $API/me -H "Authorization: Bearer $(jq -r .accessToken <<<"$NEW")" | jq -e '.email == "ci@example.com"'
+          test "$(code -X POST $API/auth/refresh -d "{\"refreshToken\":\"$REFRESH\"}")" = 401
+          test "$(code $API/me -H "Authorization: Bearer $(jq -r .accessToken <<<"$NEW")")" = 401
       - name: API log
         if: always()
         run: cat /tmp/api.log || true
+
+  go-lint:
+    name: golangci-lint (${{ matrix.module }})
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        module: [services/api, services/bot]
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: ${{ matrix.module }}/go.mod
+          cache: false
+      - uses: golangci/golangci-lint-action@v8
+        with:
+          version: v2.15.0
+          working-directory: ${{ matrix.module }}
+          args: --config ${{ github.workspace }}/.golangci.yml
 
   bot:
     name: Telegram bot (Go)
@@ -105,6 +146,10 @@ jobs:
           cache: npm
           cache-dependency-path: web/package-lock.json
       - run: npm ci --no-audit --no-fund
+      - name: TS types match the OpenAPI spec
+        run: npm run check:api
+      - run: npm run lint
+      - run: npm run format:check
       - run: npx ng test web --watch=false
       - run: npx ng test admin --watch=false
       - run: npx ng build web
