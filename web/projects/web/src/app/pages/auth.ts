@@ -12,7 +12,9 @@ import { API_BASE, AuthService, apiError } from '@samec/shared';
       <h2>Sign in</h2>
       <label>Email <input type="email" formControlName="email" autocomplete="email" /></label>
       <label>Password <input type="password" formControlName="password" autocomplete="current-password" /></label>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (error()) {
+        <p class="error">{{ error() }}</p>
+      }
       <button type="submit" [disabled]="form.invalid || busy()">Sign in</button>
       <div class="row">
         <a routerLink="/register">Create account</a>
@@ -55,10 +57,13 @@ export class LoginPage {
       <h2>Create account</h2>
       <label>Name <input formControlName="name" autocomplete="name" /></label>
       <label>Email <input type="email" formControlName="email" autocomplete="email" /></label>
-      <label>Password (min. 8 characters)
+      <label
+        >Password (min. 8 characters)
         <input type="password" formControlName="password" autocomplete="new-password" />
       </label>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (error()) {
+        <p class="error">{{ error() }}</p>
+      }
       <button type="submit" [disabled]="form.invalid || busy()">Sign up</button>
       <a routerLink="/login">I already have an account</a>
     </form>
@@ -107,13 +112,14 @@ export class RegisterPage {
 })
 export class ForgotPasswordPage {
   private readonly http = inject(HttpClient);
+  private readonly api = inject(API_BASE);
   readonly busy = signal(false);
   readonly sent = signal(false);
   readonly form = inject(FormBuilder).nonNullable.group({ email: ['', [Validators.required, Validators.email]] });
 
   submit(): void {
     this.busy.set(true);
-    this.http.post(`${API_BASE}/auth/forgot-password`, this.form.getRawValue()).subscribe({
+    this.http.post(`${this.api}/auth/forgot-password`, this.form.getRawValue()).subscribe({
       next: () => this.sent.set(true),
       error: () => this.sent.set(true),
     });
@@ -131,7 +137,9 @@ export class ForgotPasswordPage {
         <a routerLink="/login">Sign in</a>
       } @else {
         <label>New password <input type="password" formControlName="password" autocomplete="new-password" /></label>
-        @if (error()) { <p class="error">{{ error() }}</p> }
+        @if (error()) {
+          <p class="error">{{ error() }}</p>
+        }
         <button type="submit" [disabled]="form.invalid || busy() || !token()">Save</button>
       }
     </form>
@@ -139,6 +147,7 @@ export class ForgotPasswordPage {
 })
 export class ResetPasswordPage {
   private readonly http = inject(HttpClient);
+  private readonly api = inject(API_BASE);
   readonly token = input<string>('');
   readonly busy = signal(false);
   readonly done = signal(false);
@@ -150,7 +159,7 @@ export class ResetPasswordPage {
   submit(): void {
     this.busy.set(true);
     this.http
-      .post(`${API_BASE}/auth/reset-password`, { token: this.token(), password: this.form.getRawValue().password })
+      .post(`${this.api}/auth/reset-password`, { token: this.token(), password: this.form.getRawValue().password })
       .subscribe({
         next: () => this.done.set(true),
         error: (e) => {
@@ -168,9 +177,15 @@ export class ResetPasswordPage {
     <div class="card auth-card stack">
       <h2>Email verification</h2>
       @switch (state()) {
-        @case ('pending') { <p class="muted">Verifying…</p> }
-        @case ('ok') { <p class="success">Your email is confirmed. Thank you!</p> }
-        @case ('error') { <p class="error">{{ error() }}</p> }
+        @case ('pending') {
+          <p class="muted">Verifying…</p>
+        }
+        @case ('ok') {
+          <p class="success">Your email is confirmed. Thank you!</p>
+        }
+        @case ('error') {
+          <p class="error">{{ error() }}</p>
+        }
       }
       <a routerLink="/">Continue</a>
     </div>
@@ -178,13 +193,14 @@ export class ResetPasswordPage {
 })
 export class VerifyEmailPage implements OnInit {
   private readonly http = inject(HttpClient);
+  private readonly api = inject(API_BASE);
   private readonly auth = inject(AuthService);
   readonly token = input<string>('');
   readonly state = signal<'pending' | 'ok' | 'error'>('pending');
   readonly error = signal('');
 
   ngOnInit(): void {
-    this.http.post(`${API_BASE}/auth/verify-email`, { token: this.token() }).subscribe({
+    this.http.post(`${this.api}/auth/verify-email`, { token: this.token() }).subscribe({
       next: () => {
         this.state.set('ok');
         if (this.auth.isLoggedIn()) this.auth.refreshUser().subscribe();

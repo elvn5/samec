@@ -1,6 +1,24 @@
-.topbar { background: var(--surface); border-bottom: 1px solid var(--border); }
-.topbar .container { padding-top: 12px; padding-bottom: 12px; }
-.brand { font-weight: 700; font-size: 18px; text-decoration: none; color: var(--text); }
-.note { padding: 16px; }
-.note h3 { margin: 0 0 4px; }
-.note p { margin: 0; white-space: pre-wrap; }
+.topbar {
+  background: var(--surface);
+  border-bottom: 1px solid var(--border);
+}
+.topbar .container {
+  padding-top: 12px;
+  padding-bottom: 12px;
+}
+.brand {
+  font-weight: 700;
+  font-size: 18px;
+  text-decoration: none;
+  color: var(--text);
+}
+.note {
+  padding: 16px;
+}
+.note h3 {
+  margin: 0 0 4px;
+}
+.note p {
+  margin: 0;
+  white-space: pre-wrap;
+}

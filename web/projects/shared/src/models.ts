@@ -1,66 +1,19 @@
-export interface User {
-  id: string;
-  email: string;
-  name: string;
-  role: 'user' | 'admin';
-  emailVerifiedAt: string | null;
-  telegramChatId: number | null;
-  telegramUsername: string | null;
-  createdAt: string;
-  updatedAt: string;
-}
+// Domain types come from the OpenAPI contract (api.gen.ts, regenerate with `npm run gen:api`).
+import type { components } from './api.gen';
 
-export interface AuthResponse {
-  token: string;
-  expiresAt: string;
-  user: User;
-}
+type Schemas = components['schemas'];
 
-export interface Note {
-  id: string;
-  title: string;
-  body: string;
-  createdAt: string;
-  updatedAt: string;
-}
+export type User = Schemas['User'];
+export type AuthResponse = Schemas['AuthResponse'];
+export type Session = Schemas['Session'];
+export type Note = Schemas['Note'];
+export type NoteRequest = Schemas['NoteRequest'];
+export type TelegramLink = Schemas['TelegramLink'];
+export type Stats = Schemas['Stats'];
+export type AdminColumn = Schemas['AdminColumn'];
+export type AdminTable = Schemas['AdminTable'];
+export type Row = Schemas['Row'];
+export type RowsPage = Schemas['RowsPage'];
+export type ApiError = Schemas['Error'];
 
-export interface TelegramLink {
-  code: string;
-  expiresIn: number;
-  url?: string;
-}
-
-export interface Stats {
-  users: number;
-  verifiedUsers: number;
-  telegramLinked: number;
-  notes: number;
-  usersLast7Days: number;
-  databaseSizeMiB: number;
-}
-
-export interface AdminColumn {
-  name: string;
-  type: string;
-  nullable: boolean;
-  hasDefault: boolean;
-  primaryKey: boolean;
-  hidden: boolean;
-  readOnly: boolean;
-  enumValues?: string[];
-}
-
-export interface AdminTable {
-  name: string;
-  primaryKey: string;
-  rowEstimate: number;
-  columns: AdminColumn[];
-}
-
-export type Row = Record<string, unknown>;
-
-export interface RowsPage {
-  rows: Row[];
-  total: number;
-  page: number;
-}
+export type { components, paths } from './api.gen';

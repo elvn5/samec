@@ -6,7 +6,12 @@
     "start": "ng serve web",
     "start:admin": "ng serve admin",
     "build": "ng build web && ng build admin",
-    "test": "ng test web --watch=false && ng test admin --watch=false"
+    "test": "ng test web --watch=false && ng test admin --watch=false",
+    "lint": "eslint .",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "gen:api": "openapi-typescript ../services/api/openapi/openapi.yaml -o projects/shared/src/api.gen.ts",
+    "check:api": "node scripts/check-api.mjs"
   },
   "dependencies": {
     "@angular/common": "^21.0.0",
@@ -22,8 +27,13 @@
     "@angular/build": "^21.0.0",
     "@angular/cli": "^21.0.0",
     "@angular/compiler-cli": "^21.0.0",
+    "angular-eslint": "^21.4.0",
+    "eslint": "^9.39.5",
     "jsdom": "^27.0.0",
+    "openapi-typescript": "^7.13.0",
+    "prettier": "^3.10.2",
     "typescript": "~5.9.0",
+    "typescript-eslint": "^8.74.0",
     "vitest": "^4.0.0"
   }
 }

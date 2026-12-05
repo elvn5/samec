@@ -20,7 +20,9 @@ interface Editing {
         <button (click)="openCreate()">+ New row</button>
       }
     </div>
-    @if (error()) { <p class="error">{{ error() }}</p> }
+    @if (error()) {
+      <p class="error">{{ error() }}</p>
+    }
 
     <div class="card table-wrap">
       <table>
@@ -56,7 +58,9 @@ interface Editing {
               </td>
             </tr>
           } @empty {
-            <tr><td [attr.colspan]="visibleColumns().length + 1" class="muted">No rows</td></tr>
+            <tr>
+              <td [attr.colspan]="visibleColumns().length + 1" class="muted">No rows</td>
+            </tr>
           }
         </tbody>
       </table>
@@ -73,40 +77,76 @@ interface Editing {
         <form class="stack" (submit)="save($event)">
           <h3>{{ e.mode === 'create' ? 'New row' : 'Edit row ' + e.id }}</h3>
           @for (c of editableColumns(); track c.name) {
-            <label>
-              <span>{{ c.name }} <small class="muted">{{ c.type }}{{ c.nullable ? ' · nullable' : '' }}{{ c.hasDefault ? ' · has default' : '' }}</small></span>
+            <label [for]="'f-' + c.name">
+              <span
+                >{{ c.name }}
+                <small class="muted"
+                  >{{ c.type }}{{ c.nullable ? ' · nullable' : '' }}{{ c.hasDefault ? ' · has default' : '' }}</small
+                ></span
+              >
               @switch (kind(c)) {
                 @case ('checkbox') {
-                  <input type="checkbox" [checked]="!!e.values[c.name]" (change)="setValue(c.name, $any($event.target).checked)" />
+                  <input
+                    [id]="'f-' + c.name"
+                    type="checkbox"
+                    [checked]="!!e.values[c.name]"
+                    (change)="setValue(c.name, $any($event.target).checked)"
+                  />
                 }
                 @case ('enum') {
-                  <select (change)="setValue(c.name, $any($event.target).value)">
-                    @if (c.nullable || e.mode === 'create') { <option value="" [selected]="!e.values[c.name]">—</option> }
+                  <select [id]="'f-' + c.name" (change)="setValue(c.name, $any($event.target).value)">
+                    @if (c.nullable || e.mode === 'create') {
+                      <option value="" [selected]="!e.values[c.name]">—</option>
+                    }
                     @for (v of c.enumValues; track v) {
                       <option [value]="v" [selected]="e.values[c.name] === v">{{ v }}</option>
                     }
                   </select>
                 }
                 @case ('textarea') {
-                  <textarea [value]="str(e.values[c.name])" (input)="setValue(c.name, $any($event.target).value)"></textarea>
+                  <textarea
+                    [id]="'f-' + c.name"
+                    [value]="str(e.values[c.name])"
+                    (input)="setValue(c.name, $any($event.target).value)"
+                  ></textarea>
                 }
                 @case ('json') {
-                  <textarea [value]="str(e.values[c.name])" (input)="setValue(c.name, $any($event.target).value)"></textarea>
+                  <textarea
+                    [id]="'f-' + c.name"
+                    [value]="str(e.values[c.name])"
+                    (input)="setValue(c.name, $any($event.target).value)"
+                  ></textarea>
                 }
                 @default {
-                  <input [value]="str(e.values[c.name])" [placeholder]="kind(c) === 'datetime' ? '2026-01-31T12:00:00Z' : ''"
-                         (input)="setValue(c.name, $any($event.target).value)" />
+                  <input
+                    [id]="'f-' + c.name"
+                    [value]="str(e.values[c.name])"
+                    [placeholder]="kind(c) === 'datetime' ? '2026-01-31T12:00:00Z' : ''"
+                    (input)="setValue(c.name, $any($event.target).value)"
+                  />
                 }
               }
             </label>
           }
           @if (table() === 'users') {
             <label>
-              <span>password <small class="muted">{{ e.mode === 'edit' ? 'leave empty to keep the current one' : 'required' }}</small></span>
-              <input type="password" autocomplete="new-password" (input)="setValue('password', $any($event.target).value)" />
+              <span
+                >password
+                <small class="muted">{{
+                  e.mode === 'edit' ? 'leave empty to keep the current one' : 'required'
+                }}</small></span
+              >
+              <input
+                id="f-password"
+                type="password"
+                autocomplete="new-password"
+                (input)="setValue('password', $any($event.target).value)"
+              />
             </label>
           }
-          @if (dialogError()) { <p class="error">{{ dialogError() }}</p> }
+          @if (dialogError()) {
+            <p class="error">{{ dialogError() }}</p>
+          }
           <div class="row">
             <button type="submit">Save</button>
             <button type="button" class="secondary" (click)="dlg.close()">Cancel</button>
@@ -242,7 +282,8 @@ export class TablePage {
       payload['password'] = e.values['password'];
     }
 
-    const req = e.mode === 'create' ? this.api.insert(this.table(), payload) : this.api.update(this.table(), e.id, payload);
+    const req =
+      e.mode === 'create' ? this.api.insert(this.table(), payload) : this.api.update(this.table(), e.id, payload);
     req.subscribe({
       next: () => {
         this.dialog().nativeElement.close();

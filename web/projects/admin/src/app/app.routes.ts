@@ -8,8 +8,16 @@ export const routes: Routes = [
     loadComponent: () => import('./layout').then((m) => m.Layout),
     canActivate: [adminGuard],
     children: [
-      { path: '', loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage), title: 'Admin · Dashboard' },
-      { path: 'tables/:table', loadComponent: () => import('./pages/table').then((m) => m.TablePage), title: 'Admin · Table' },
+      {
+        path: '',
+        loadComponent: () => import('./pages/dashboard').then((m) => m.DashboardPage),
+        title: 'Admin · Dashboard',
+      },
+      {
+        path: 'tables/:table',
+        loadComponent: () => import('./pages/table').then((m) => m.TablePage),
+        title: 'Admin · Table',
+      },
     ],
   },
   { path: '**', redirectTo: '' },

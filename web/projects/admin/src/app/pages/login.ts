@@ -11,7 +11,9 @@ import { AuthService, apiError } from '@samec/shared';
       <h2>Admin panel</h2>
       <label>Email <input type="email" formControlName="email" autocomplete="username" /></label>
       <label>Password <input type="password" formControlName="password" autocomplete="current-password" /></label>
-      @if (error()) { <p class="error">{{ error() }}</p> }
+      @if (error()) {
+        <p class="error">{{ error() }}</p>
+      }
       <button type="submit" [disabled]="form.invalid || busy()">Sign in</button>
     </form>
   `,

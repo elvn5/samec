@@ -14,7 +14,7 @@ export interface RowsQuery {
 @Injectable({ providedIn: 'root' })
 export class AdminApi {
   private readonly http = inject(HttpClient);
-  private readonly base = `${API_BASE}/admin`;
+  private readonly base = `${inject(API_BASE)}/admin`;
 
   /** Cached table list for the sidebar. */
   readonly tables = signal<AdminTable[]>([]);
@@ -43,7 +43,10 @@ export class AdminApi {
   }
 
   update(table: string, id: string, values: Row): Observable<Row> {
-    return this.http.patch<Row>(`${this.base}/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(id)}`, values);
+    return this.http.patch<Row>(
+      `${this.base}/tables/${encodeURIComponent(table)}/rows/${encodeURIComponent(id)}`,
+      values,
+    );
   }
 
   delete(table: string, id: string): Observable<void> {

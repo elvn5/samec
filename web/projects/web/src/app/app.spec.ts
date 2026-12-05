@@ -1,28 +1,41 @@
-import { provideHttpClient, withInterceptors } from '@angular/common/http';
+import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common/http';
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
-import { HttpClient } from '@angular/common/http';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthResponse, AuthService, authInterceptor } from '@samec/shared';
 import { App } from './app';
+import { describeUserAgent } from './pages/profile';
 
-const response: AuthResponse = {
-  token: 'jwt-token',
-  expiresAt: new Date(Date.now() + 3600_000).toISOString(),
-  user: {
-    id: '1',
-    email: 'a@b.c',
-    name: 'Alice',
-    role: 'user',
-    emailVerifiedAt: null,
-    telegramChatId: null,
-    telegramUsername: null,
-    createdAt: '',
-    updatedAt: '',
-  },
-};
+const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
+
+function authResponse(access: string, refresh: string, accessTtlMs = 15 * 60_000): AuthResponse {
+  return {
+    accessToken: access,
+    accessTokenExpiresAt: inMs(accessTtlMs),
+    refreshToken: refresh,
+    refreshTokenExpiresAt: inMs(30 * 24 * 3600_000),
+    user: {
+      id: '1',
+      email: 'a@b.c',
+      name: 'Alice',
+      role: 'user',
+      emailVerifiedAt: null,
+      telegramChatId: null,
+      telegramUsername: null,
+      createdAt: '',
+      updatedAt: '',
+    },
+  };
+}
+
+/** Lets promise-based refresh logic settle between HTTP expectations. */
+const tick = () => new Promise((r) => setTimeout(r));
 
 describe('web app', () => {
+  let auth: AuthService;
+  let http: HttpClient;
+  let ctrl: HttpTestingController;
+
   beforeEach(() => {
     localStorage.clear();
     TestBed.configureTestingModule({
@@ -32,7 +45,19 @@ describe('web app', () => {
         provideHttpClientTesting(),
       ],
     });
+    auth = TestBed.inject(AuthService);
+    http = TestBed.inject(HttpClient);
+    ctrl = TestBed.inject(HttpTestingController);
   });
+
+  afterEach(() => ctrl.verify());
+
+  function login(r = authResponse('access-1', 'refresh-1')): void {
+    auth.login('a@b.c', 'password1').subscribe();
+    const req = ctrl.expectOne('/api/v1/auth/login');
+    expect(req.request.headers.has('Authorization')).toBe(false);
+    req.flush(r);
+  }
 
   it('shows sign-in links for guests', async () => {
     const fixture = TestBed.createComponent(App);
@@ -41,34 +66,79 @@ describe('web app', () => {
   });
 
   it('stores the session on login and sends the bearer token', () => {
-    const auth = TestBed.inject(AuthService);
-    const http = TestBed.inject(HttpClient);
-    const ctrl = TestBed.inject(HttpTestingController);
-
-    auth.login('a@b.c', 'password1').subscribe();
-    ctrl.expectOne('/api/v1/auth/login').flush(response);
-
+    login();
     expect(auth.isLoggedIn()).toBe(true);
     expect(auth.user()?.name).toBe('Alice');
-    expect(localStorage.getItem('samec.auth')).toContain('jwt-token');
+    expect(localStorage.getItem('samec.auth')).toContain('refresh-1');
 
     http.get('/api/v1/me').subscribe();
     const req = ctrl.expectOne('/api/v1/me');
-    expect(req.request.headers.get('Authorization')).toBe('Bearer jwt-token');
-    req.flush(response.user);
-    ctrl.verify();
+    expect(req.request.headers.get('Authorization')).toBe('Bearer access-1');
+    req.flush({});
   });
 
-  it('logs out on 401', () => {
-    const auth = TestBed.inject(AuthService);
-    const http = TestBed.inject(HttpClient);
-    const ctrl = TestBed.inject(HttpTestingController);
-
-    auth.login('a@b.c', 'password1').subscribe();
-    ctrl.expectOne('/api/v1/auth/login').flush(response);
-
-    http.get('/api/v1/notes').subscribe({ error: () => undefined });
+  it('refreshes once on 401 and retries the queued requests', async () => {
+    login();
+    const results: unknown[] = [];
+    http.get('/api/v1/notes').subscribe((r) => results.push(r));
+    http.get('/api/v1/me').subscribe((r) => results.push(r));
     ctrl.expectOne('/api/v1/notes').flush({ error: 'expired' }, { status: 401, statusText: 'Unauthorized' });
+    ctrl.expectOne('/api/v1/me').flush({ error: 'expired' }, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+
+    const refresh = ctrl.expectOne('/api/v1/auth/refresh'); // single flight
+    expect(refresh.request.body).toEqual({ refreshToken: 'refresh-1' });
+    refresh.flush(authResponse('access-2', 'refresh-2'));
+    await tick();
+
+    for (const url of ['/api/v1/notes', '/api/v1/me']) {
+      const retry = ctrl.expectOne(url);
+      expect(retry.request.headers.get('Authorization')).toBe('Bearer access-2');
+      retry.flush({ ok: url });
+    }
+    expect(results).toHaveLength(2);
+    expect(localStorage.getItem('samec.auth')).toContain('refresh-2');
+  });
+
+  it('refreshes an expired access token before sending', async () => {
+    login(authResponse('old', 'refresh-1', -1000));
+    http.get('/api/v1/me').subscribe();
+    await tick();
+    ctrl.expectOne('/api/v1/auth/refresh').flush(authResponse('new', 'refresh-2'));
+    await tick();
+    expect(ctrl.expectOne('/api/v1/me').request.headers.get('Authorization')).toBe('Bearer new');
+  });
+
+  it('signs out when the refresh token is rejected', async () => {
+    login();
+    let failed = false;
+    http.get('/api/v1/notes').subscribe({ error: () => (failed = true) });
+    ctrl.expectOne('/api/v1/notes').flush({ error: 'revoked' }, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+    ctrl.expectOne('/api/v1/auth/refresh').flush({ error: 'reused' }, { status: 401, statusText: 'Unauthorized' });
+    await tick();
+    expect(failed).toBe(true);
     expect(auth.isLoggedIn()).toBe(false);
+    expect(localStorage.getItem('samec.auth')).toBeNull();
+  });
+
+  it('revokes the session on logout', () => {
+    login();
+    auth.logout();
+    expect(auth.isLoggedIn()).toBe(false);
+    const req = ctrl.expectOne('/api/v1/auth/logout');
+    expect(req.request.headers.get('Authorization')).toBe('Bearer access-1');
+    req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('labels devices from the user agent', () => {
+    expect(describeUserAgent('Mozilla/5.0 (Windows NT 10.0) AppleWebKit/537.36 Chrome/131.0 Safari/537.36')).toBe(
+      'Chrome on Windows',
+    );
+    expect(describeUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit Version/18.0 Safari/604.1')).toBe(
+      'Safari on iOS',
+    );
+    expect(describeUserAgent('samec-mobile/1.0 (Android)')).toBe('Mobile app');
+    expect(describeUserAgent('')).toBe('Unknown device');
   });
 });
