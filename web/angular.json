@@ -25,15 +25,19 @@
                 "input": "projects/web/public"
               }
             ],
-            "styles": ["projects/shared/styles/base.css", "projects/web/src/styles.css"]
+            "styles": [
+              "node_modules/primeicons/primeicons.css",
+              "projects/shared/styles/base.css",
+              "projects/web/src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "900kB",
+                  "maximumError": "1.5MB"
                 },
                 {
                   "type": "anyComponentStyle",
@@ -105,15 +109,19 @@
                 "input": "projects/admin/public"
               }
             ],
-            "styles": ["projects/shared/styles/base.css", "projects/admin/src/styles.css"]
+            "styles": [
+              "node_modules/primeicons/primeicons.css",
+              "projects/shared/styles/base.css",
+              "projects/admin/src/styles.css"
+            ]
           },
           "configurations": {
             "production": {
               "budgets": [
                 {
                   "type": "initial",
-                  "maximumWarning": "500kB",
-                  "maximumError": "1MB"
+                  "maximumWarning": "900kB",
+                  "maximumError": "1.5MB"
                 },
                 {
                   "type": "anyComponentStyle",

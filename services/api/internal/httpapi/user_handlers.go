@@ -5,6 +5,7 @@ import (
 	"encoding/base32"
 	"errors"
 	"net/http"
+	"net/url"
 	"strconv"
 	"strings"
 	"time"
@@ -27,21 +28,51 @@ func (s *Server) getMe(c *gin.Context) {
 }
 
 type updateMeReq struct {
-	Name string `json:"name" binding:"max=100"`
+	Name     *string `json:"name" binding:"omitempty,max=50"`
+	Username *string `json:"username" binding:"omitempty,max=15"`
+	Bio      *string `json:"bio" binding:"omitempty,max=160"`
+	Location *string `json:"location" binding:"omitempty,max=30"`
+	Website  *string `json:"website" binding:"omitempty,max=100"`
 }
 
 func (s *Server) updateMe(c *gin.Context) {
 	var req updateMeReq
 	if err := c.ShouldBindJSON(&req); err != nil {
-		fail(c, http.StatusBadRequest, "invalid body")
+		fail(c, http.StatusBadRequest, "invalid body: name ≤ 50, username ≤ 15, bio ≤ 160, location ≤ 30, website ≤ 100 characters")
 		return
 	}
-	u, err := s.store.UpdateUserName(c.Request.Context(), c.GetString(ctxUserID), req.Name)
+	if req.Website != nil {
+		w, ok := normalizeWebsite(*req.Website)
+		if !ok {
+			fail(c, http.StatusBadRequest, "website must be an http(s) link")
+			return
+		}
+		req.Website = &w
+	}
+	u, err := s.store.UpdateProfile(c.Request.Context(), c.GetString(ctxUserID), store.ProfilePatch{
+		Name: req.Name, Username: req.Username, Bio: req.Bio, Location: req.Location, Website: req.Website,
+	})
 	if err != nil {
 		s.storeErr(c, err)
 		return
 	}
 	c.JSON(http.StatusOK, u)
+}
+
+// normalizeWebsite accepts "example.com" or a full http(s) URL; "" clears the field.
+func normalizeWebsite(w string) (string, bool) {
+	w = strings.TrimSpace(w)
+	if w == "" {
+		return "", true
+	}
+	if !strings.Contains(w, "://") {
+		w = "https://" + w
+	}
+	u, err := url.Parse(w)
+	if err != nil || (u.Scheme != "http" && u.Scheme != "https") || !strings.Contains(u.Host, ".") {
+		return "", false
+	}
+	return u.String(), true
 }
 
 type changePasswordReq struct {

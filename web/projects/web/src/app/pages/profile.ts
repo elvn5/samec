@@ -1,212 +1,244 @@
-import { HttpClient } from '@angular/common/http';
-import { DatePipe } from '@angular/common';
-import { Component, inject, signal } from '@angular/core';
+import { HttpErrorResponse } from '@angular/common/http';
+import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
-import { API_BASE, AuthService, Session, TelegramLink, User, apiError } from '@samec/shared';
+import { RouterLink } from '@angular/router';
+import { AuthService, Profile, ProfileTab, SocialApi, apiError } from '@samec/shared';
+import { MessageService } from 'primeng/api';
+import { Button } from 'primeng/button';
+import { Dialog } from 'primeng/dialog';
+import { InputText } from 'primeng/inputtext';
+import { ProgressSpinner } from 'primeng/progressspinner';
+import { Textarea } from 'primeng/textarea';
+import { compactNumber, displayName, joined } from '../core/format';
+import { Avatar } from '../ui/avatar';
+import { FeedList, FeedLoader } from '../ui/feed-list';
+import { FollowButton } from '../ui/follow-button';
+import { PageHeader } from '../ui/page-header';
+import { RichText } from '../ui/rich-text';
 
 @Component({
   selector: 'app-profile',
-  imports: [ReactiveFormsModule, DatePipe],
+  imports: [
+    RouterLink,
+    ReactiveFormsModule,
+    PageHeader,
+    Avatar,
+    RichText,
+    FeedList,
+    FollowButton,
+    Dialog,
+    Button,
+    InputText,
+    Textarea,
+    ProgressSpinner,
+  ],
+  changeDetection: ChangeDetectionStrategy.OnPush,
   template: `
-    <div class="stack">
-      <form class="card stack" [formGroup]="profile" (ngSubmit)="saveProfile()">
-        <h2>Profile</h2>
-        <p class="muted">{{ auth.user()?.email }}</p>
-        <label>Name <input formControlName="name" /></label>
-        @if (profileMsg()) {
-          <p class="success">{{ profileMsg() }}</p>
-        }
-        <div class="row"><button type="submit">Save</button></div>
-      </form>
-
-      <form class="card stack" [formGroup]="password" (ngSubmit)="changePassword()">
-        <h2>Password</h2>
-        <label
-          >Current password <input type="password" formControlName="currentPassword" autocomplete="current-password"
-        /></label>
-        <label>New password <input type="password" formControlName="newPassword" autocomplete="new-password" /></label>
-        <p class="muted">Other devices will be signed out.</p>
-        @if (passwordMsg()) {
-          <p [class]="passwordOk() ? 'success' : 'error'">{{ passwordMsg() }}</p>
-        }
-        <div class="row"><button type="submit" [disabled]="password.invalid">Change password</button></div>
-      </form>
-
-      <section class="card stack">
-        <h2>Devices</h2>
-        @if (sessionsError()) {
-          <p class="error">{{ sessionsError() }}</p>
-        }
-        <ul class="sessions">
-          @for (s of sessions(); track s.id) {
-            <li class="row">
-              <div class="grow">
-                <b>{{ deviceName(s.userAgent) }}</b>
-                @if (s.current) {
-                  <span class="badge">this device</span>
-                }
-                <div class="muted">
-                  {{ s.ip || 'unknown IP' }} · signed in {{ s.createdAt | date: 'medium' }} · active
-                  {{ s.lastUsedAt | date: 'medium' }}
-                </div>
-              </div>
-              @if (!s.current) {
-                <button class="secondary" (click)="revokeSession(s)">Sign out</button>
-              }
-            </li>
-          }
-        </ul>
-        @if (sessions().length > 1) {
-          <div class="row"><button class="secondary" (click)="revokeOthers()">Sign out all other devices</button></div>
-        }
-      </section>
-
-      <section class="card stack">
-        <h2>Telegram</h2>
-        @if (auth.user()?.telegramChatId) {
-          <p>Linked{{ auth.user()?.telegramUsername ? ' as @' + auth.user()?.telegramUsername : '' }}.</p>
-          <div class="row"><button class="secondary" (click)="unlinkTelegram()">Unlink</button></div>
-        } @else if (link(); as l) {
-          @if (l.url) {
-            <p>
-              Open the bot and press <b>Start</b>: <a [href]="l.url" target="_blank" rel="noopener">{{ l.url }}</a>
-            </p>
+    @if (profile(); as p) {
+      <app-page-header
+        [back]="true"
+        [title]="name(p)"
+        [subtitle]="count(p.postsCount) + (p.postsCount === 1 ? ' post' : ' posts')"
+      />
+      <div class="profile-banner"></div>
+      <div class="profile-head">
+        <div class="profile-avatar"><app-avatar [user]="p" [size]="134" [link]="false" /></div>
+        <div class="profile-actions">
+          @if (p.isMe) {
+            <button type="button" class="pill-btn pill-outline" (click)="openEdit(p)">Edit profile</button>
           } @else {
-            <p>
-              Send <code>/start {{ l.code }}</code> to the bot.
-            </p>
+            <app-follow-button [following]="p.following" [busy]="followBusy()" (toggled)="toggleFollow(p)" />
           }
-          <p class="muted">The code expires in {{ l.expiresIn / 60 }} minutes.</p>
-          <div class="row"><button class="secondary" (click)="refresh()">I've linked it</button></div>
-        } @else {
-          <p class="muted">Get notifications and account info in Telegram.</p>
-          <div class="row"><button (click)="linkTelegram()">Link Telegram</button></div>
+        </div>
+        <h2 class="profile-name">{{ name(p) }}</h2>
+        <div class="post-handle">
+          &#64;{{ p.username }}
+          @if (p.followsYou) {
+            <span class="follows-you">Follows you</span>
+          }
+        </div>
+        @if (p.bio) {
+          <p class="profile-bio"><app-rich-text [text]="p.bio" /></p>
         }
-      </section>
-    </div>
+        <div class="profile-meta muted">
+          @if (p.location) {
+            <span><i class="pi pi-map-marker"></i> {{ p.location }}</span>
+          }
+          @if (p.website) {
+            <span
+              ><i class="pi pi-link"></i>
+              <a [href]="p.website" target="_blank" rel="noopener noreferrer nofollow">{{ host(p.website) }}</a></span
+            >
+          }
+          <span><i class="pi pi-calendar"></i> Joined {{ joinedAt(p.createdAt) }}</span>
+        </div>
+        <div class="profile-counts">
+          <a [routerLink]="['/', p.username, 'following']"
+            ><b>{{ count(p.followingCount) }}</b> <span class="muted">Following</span></a
+          >
+          <a [routerLink]="['/', p.username, 'followers']"
+            ><b>{{ count(p.followersCount) }}</b>
+            <span class="muted">{{ p.followersCount === 1 ? 'Follower' : 'Followers' }}</span></a
+          >
+        </div>
+      </div>
+      <nav class="tabs tabs-bordered" role="tablist">
+        <a role="tab" [routerLink]="['/', p.username]" [class.active]="activeTab() === 'posts'"><span>Posts</span></a>
+        <a role="tab" [routerLink]="['/', p.username, 'with_replies']" [class.active]="activeTab() === 'replies'"
+          ><span>Replies</span></a
+        >
+        @if (p.isMe) {
+          <a role="tab" [routerLink]="['/', p.username, 'likes']" [class.active]="activeTab() === 'likes'"
+            ><span>Likes</span></a
+          >
+        }
+      </nav>
+      <app-feed [loader]="loader()" [emptyTitle]="emptyTitle(p)" [emptyText]="emptyText(p)" />
+
+      <p-dialog
+        [(visible)]="editing"
+        [modal]="true"
+        [dismissableMask]="true"
+        [draggable]="false"
+        position="top"
+        header="Edit profile"
+        styleClass="edit-dialog"
+      >
+        <form class="stack" [formGroup]="form" (ngSubmit)="save()">
+          <label>Name <input pInputText formControlName="name" maxlength="50" /></label>
+          <label>Bio <textarea pTextarea formControlName="bio" maxlength="160" rows="3"></textarea></label>
+          <label>Location <input pInputText formControlName="location" maxlength="30" /></label>
+          <label
+            >Website <input pInputText formControlName="website" maxlength="100" placeholder="example.com"
+          /></label>
+          @if (editError()) {
+            <p class="error">{{ editError() }}</p>
+          }
+          <div class="row">
+            <span class="spacer"></span><p-button type="submit" label="Save" [loading]="saving()" />
+          </div>
+        </form>
+      </p-dialog>
+    } @else if (missing()) {
+      <app-page-header [back]="true" title="Profile" />
+      <div class="profile-banner"></div>
+      <div class="empty">
+        <h2>This account doesn’t exist</h2>
+        <p>Try searching for another.</p>
+      </div>
+    } @else {
+      <app-page-header [back]="true" title="Profile" />
+      <div class="feed-loading"><p-progress-spinner strokeWidth="4" styleClass="spinner" /></div>
+    }
   `,
 })
 export class ProfilePage {
-  protected readonly auth = inject(AuthService);
-  private readonly http = inject(HttpClient);
-  private readonly api = inject(API_BASE);
+  private readonly api = inject(SocialApi);
+  private readonly auth = inject(AuthService);
+  private readonly toast = inject(MessageService);
   private readonly fb = inject(FormBuilder).nonNullable;
 
-  readonly profile = this.fb.group({ name: [this.auth.user()?.name ?? '', Validators.maxLength(100)] });
-  readonly password = this.fb.group({
-    currentPassword: ['', Validators.required],
-    newPassword: ['', [Validators.required, Validators.minLength(8)]],
+  /** Route param and route data. */
+  readonly username = input.required<string>();
+  readonly tab = input<ProfileTab>('posts');
+
+  protected readonly profile = signal<Profile | null>(null);
+  protected readonly missing = signal(false);
+  protected readonly followBusy = signal(false);
+  protected readonly activeTab = computed(() => this.tab());
+  protected readonly loader = computed<FeedLoader>(() => {
+    const username = this.username();
+    const tab = this.tab();
+    return (cursor) => this.api.userPosts(username, tab, cursor);
   });
-  readonly profileMsg = signal('');
-  readonly passwordMsg = signal('');
-  readonly passwordOk = signal(false);
-  readonly link = signal<TelegramLink | null>(null);
-  readonly sessions = signal<Session[]>([]);
-  readonly sessionsError = signal('');
+
+  protected editing = false;
+  protected readonly saving = signal(false);
+  protected readonly editError = signal('');
+  protected readonly form = this.fb.group({
+    name: ['', Validators.maxLength(50)],
+    bio: ['', Validators.maxLength(160)],
+    location: ['', Validators.maxLength(30)],
+    website: ['', Validators.maxLength(100)],
+  });
+
+  protected name = displayName;
+  protected count = compactNumber;
+  protected joinedAt = joined;
 
   constructor() {
-    this.loadSessions();
+    effect(() => {
+      const username = this.username();
+      this.profile.set(null);
+      this.missing.set(false);
+      this.api.profile(username).subscribe({
+        next: (p) => this.profile.set(p),
+        error: (err: HttpErrorResponse) => {
+          if (err.status === 404) this.missing.set(true);
+          else this.toast.add({ severity: 'error', summary: apiError(err), life: 4000 });
+        },
+      });
+    });
   }
 
-  loadSessions(): void {
-    this.auth.sessions().subscribe({
-      next: (s) => {
-        this.sessions.set(s);
-        this.sessionsError.set('');
+  protected host(url: string): string {
+    return url.replace(/^https?:\/\/(www\.)?/, '').replace(/\/$/, '');
+  }
+
+  protected toggleFollow(p: Profile): void {
+    this.followBusy.set(true);
+    this.api.follow(p.username, !p.following).subscribe({
+      next: (fresh) => {
+        this.profile.set(fresh);
+        this.followBusy.set(false);
       },
-      error: (e) => this.sessionsError.set(apiError(e)),
-    });
-  }
-
-  revokeSession(s: Session): void {
-    this.auth.revokeSession(s.id).subscribe({
-      next: () => this.sessions.update((all) => all.filter((x) => x.id !== s.id)),
-      error: (e) => this.sessionsError.set(apiError(e)),
-    });
-  }
-
-  revokeOthers(): void {
-    this.auth.revokeOtherSessions().subscribe({
-      next: () => this.sessions.update((all) => all.filter((x) => x.current)),
-      error: (e) => this.sessionsError.set(apiError(e)),
-    });
-  }
-
-  /** Short human label for a User-Agent string. */
-  deviceName(ua: string): string {
-    return describeUserAgent(ua);
-  }
-
-  saveProfile(): void {
-    this.http.patch<User>(`${this.api}/me`, this.profile.getRawValue()).subscribe((u) => {
-      this.auth.setUser(u);
-      this.profileMsg.set('Saved');
-    });
-  }
-
-  changePassword(): void {
-    this.http.post(`${this.api}/me/password`, this.password.getRawValue()).subscribe({
-      next: () => {
-        this.passwordOk.set(true);
-        this.passwordMsg.set('Password changed');
-        this.password.reset();
-        this.loadSessions();
-      },
-      error: (e) => {
-        this.passwordOk.set(false);
-        this.passwordMsg.set(apiError(e));
+      error: (err) => {
+        this.followBusy.set(false);
+        this.toast.add({ severity: 'error', summary: apiError(err), life: 4000 });
       },
     });
   }
 
-  linkTelegram(): void {
-    this.http.post<TelegramLink>(`${this.api}/me/telegram`, {}).subscribe((l) => this.link.set(l));
+  protected openEdit(p: Profile): void {
+    this.form.setValue({ name: p.name, bio: p.bio, location: p.location, website: p.website });
+    this.editError.set('');
+    this.editing = true;
   }
 
-  unlinkTelegram(): void {
-    this.http.delete(`${this.api}/me/telegram`).subscribe(() => this.refresh());
+  protected save(): void {
+    if (this.form.invalid) return;
+    this.saving.set(true);
+    this.api.updateMe(this.form.getRawValue()).subscribe({
+      next: (u) => {
+        this.auth.setUser(u);
+        this.profile.update((p) =>
+          p ? { ...p, name: u.name, bio: u.bio, location: u.location, website: u.website } : p,
+        );
+        this.saving.set(false);
+        this.editing = false;
+      },
+      error: (err) => {
+        this.saving.set(false);
+        this.editError.set(apiError(err));
+      },
+    });
   }
 
-  refresh(): void {
-    this.auth.refreshUser().subscribe(() => this.link.set(null));
+  protected emptyTitle(p: Profile): string {
+    const who = p.isMe ? 'You' : `@${p.username}`;
+    switch (this.tab()) {
+      case 'likes':
+        return 'You don’t have any likes yet';
+      case 'replies':
+        return `${who} ${p.isMe ? 'haven’t' : 'hasn’t'} replied yet`;
+      default:
+        return `${who} ${p.isMe ? 'haven’t' : 'hasn’t'} posted yet`;
+    }
   }
-}
 
-export function describeUserAgent(ua: string): string {
-  if (!ua) return 'Unknown device';
-  const app = /samec-mobile\/\S+\s*\(([^)]*)\)/.exec(ua);
-  if (app) {
-    const details = app[1]
-      .split(';')
-      .map((p) => p.trim())
-      .filter(Boolean)
-      .reverse()
-      .join(', ');
-    return details ? `Samec app · ${details}` : 'Samec app';
+  protected emptyText(p: Profile): string {
+    if (this.tab() === 'likes')
+      return 'Tap the heart on any post to show it some love. When you do, it’ll show up here.';
+    return p.isMe ? 'When you post, it’ll show up here.' : 'When they do, their posts will show up here.';
   }
-  if (/samec-mobile|ktor/i.test(ua)) return 'Samec app';
-  const browser = /Edg\//.test(ua)
-    ? 'Edge'
-    : /OPR\//.test(ua)
-      ? 'Opera'
-      : /Firefox\//.test(ua)
-        ? 'Firefox'
-        : /Chrome\//.test(ua)
-          ? 'Chrome'
-          : /Safari\//.test(ua)
-            ? 'Safari'
-            : '';
-  const os = /Android/.test(ua)
-    ? 'Android'
-    : /iPhone|iPad|iOS/.test(ua)
-      ? 'iOS'
-      : /Windows/.test(ua)
-        ? 'Windows'
-        : /Mac OS X|Macintosh/.test(ua)
-          ? 'macOS'
-          : /Linux/.test(ua)
-            ? 'Linux'
-            : '';
-  if (browser && os) return `${browser} on ${os}`;
-  return browser || os || ua.slice(0, 60);
 }

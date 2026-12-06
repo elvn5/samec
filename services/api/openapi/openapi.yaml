@@ -16,6 +16,11 @@ tags:
   - name: auth
   - name: me
   - name: notes
+  - name: posts
+  - name: users
+  - name: explore
+  - name: notifications
+  - name: history
   - name: admin
   - name: internal
     description: Bot → API. Not exposed by Caddy. Requires `X-Service-Token`.
@@ -273,6 +278,401 @@ paths:
         "401": { $ref: "#/components/responses/Error" }
 
   # ---------------- notes ----------------
+  /api/v1/me/history:
+    get:
+      tags: [history]
+      operationId: listHistory
+      summary: Posts the user opened, most recent first
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Viewed posts; `at` is the view time
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [history]
+      operationId: clearHistory
+      summary: Clear the whole history
+      responses:
+        "204": { description: Done }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/me/history/{postId}:
+    parameters:
+      - $ref: "#/components/parameters/PostId"
+    put:
+      tags: [history]
+      operationId: recordView
+      summary: Record that the user opened a post
+      responses:
+        "204": { description: Done }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [history]
+      operationId: deleteView
+      summary: Remove one post from the history
+      responses:
+        "204": { description: Done }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/feed:
+    get:
+      tags: [posts]
+      operationId: homeFeed
+      summary: Home timeline
+      parameters:
+        - name: tab
+          in: query
+          description: "`for_you`: every post; `following`: posts and reposts by you and the people you follow"
+          schema: { type: string, enum: [for_you, following], default: for_you }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Timeline page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/posts:
+    post:
+      tags: [posts]
+      operationId: createPost
+      summary: Publish a post or a reply
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema: { $ref: "#/components/schemas/CreatePostRequest" }
+      responses:
+        "201":
+          description: Created
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Post" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/posts/{id}:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [posts]
+      operationId: getPost
+      summary: A post with the chain of posts it replies to
+      responses:
+        "200":
+          description: Post
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/PostDetail" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [posts]
+      operationId: deletePost
+      summary: Delete your own post
+      responses:
+        "204": { description: Done }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/posts/{id}/replies:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    get:
+      tags: [posts]
+      operationId: listReplies
+      summary: Direct replies, newest first
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Replies
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/posts/{id}/like:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [posts]
+      operationId: likePost
+      summary: Like a post
+      responses:
+        "200":
+          description: Post with fresh counters
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Post" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [posts]
+      operationId: unlikePost
+      summary: Undo like
+      responses:
+        "200":
+          description: Post with fresh counters
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Post" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/posts/{id}/repost:
+    parameters:
+      - $ref: "#/components/parameters/Id"
+    put:
+      tags: [posts]
+      operationId: repostPost
+      summary: Repost a post
+      responses:
+        "200":
+          description: Post with fresh counters
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Post" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [posts]
+      operationId: unrepostPost
+      summary: Undo repost
+      responses:
+        "200":
+          description: Post with fresh counters
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Post" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{username}:
+    parameters:
+      - $ref: "#/components/parameters/Username"
+    get:
+      tags: [users]
+      operationId: getProfile
+      summary: Public profile
+      responses:
+        "200":
+          description: Profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{username}/posts:
+    parameters:
+      - $ref: "#/components/parameters/Username"
+    get:
+      tags: [users]
+      operationId: listUserPosts
+      summary: Profile timeline
+      parameters:
+        - name: tab
+          in: query
+          description: "`posts`: posts and reposts; `replies`: everything they wrote; `likes`: liked posts (only your own)"
+          schema: { type: string, enum: [posts, replies, likes], default: posts }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Timeline page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "403": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{username}/followers:
+    parameters:
+      - $ref: "#/components/parameters/Username"
+    get:
+      tags: [users]
+      operationId: listFollowers
+      summary: Accounts in followers
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{username}/following:
+    parameters:
+      - $ref: "#/components/parameters/Username"
+    get:
+      tags: [users]
+      operationId: listFollowing
+      summary: Accounts in following
+      parameters:
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/UserPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/users/{username}/follow:
+    parameters:
+      - $ref: "#/components/parameters/Username"
+    put:
+      tags: [users]
+      operationId: follow
+      summary: Follow
+      responses:
+        "200":
+          description: Refreshed profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+    delete:
+      tags: [users]
+      operationId: unfollow
+      summary: Unfollow
+      responses:
+        "200":
+          description: Refreshed profile
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/Profile" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+        "404": { $ref: "#/components/responses/Error" }
+  /api/v1/search/posts:
+    get:
+      tags: [explore]
+      operationId: searchPosts
+      summary: Posts containing the text
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Posts
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/FeedPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/search/users:
+    get:
+      tags: [explore]
+      operationId: searchUsers
+      summary: People by username or name (top 20)
+      parameters:
+        - name: q
+          in: query
+          required: true
+          schema: { type: string, minLength: 1, maxLength: 100 }
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema: 
+                type: array
+                items: { $ref: "#/components/schemas/UserSummary" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/explore/trends:
+    get:
+      tags: [explore]
+      operationId: trends
+      summary: Top hashtags of the last 7 days
+      responses:
+        "200":
+          description: Trends
+          content:
+            application/json:
+              schema: 
+                type: array
+                items: { $ref: "#/components/schemas/Trend" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/explore/who-to-follow:
+    get:
+      tags: [explore]
+      operationId: whoToFollow
+      summary: Suggested accounts
+      responses:
+        "200":
+          description: People
+          content:
+            application/json:
+              schema: 
+                type: array
+                items: { $ref: "#/components/schemas/UserSummary" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/notifications:
+    get:
+      tags: [notifications]
+      operationId: listNotifications
+      summary: Notifications, newest first
+      parameters:
+        - name: filter
+          in: query
+          description: "`mentions` keeps replies and mentions"
+          schema: { type: string, enum: [all, mentions], default: all }
+        - $ref: "#/components/parameters/Cursor"
+        - $ref: "#/components/parameters/Limit"
+      responses:
+        "200":
+          description: Page
+          content:
+            application/json:
+              schema: { $ref: "#/components/schemas/NotificationPage" }
+        "400": { $ref: "#/components/responses/Error" }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/notifications/unread-count:
+    get:
+      tags: [notifications]
+      operationId: unreadNotifications
+      summary: Number of unread notifications
+      responses:
+        "200":
+          description: Count
+          content:
+            application/json:
+              schema: 
+                type: object
+                required: [count]
+                properties:
+                  count: { type: integer }
+        "401": { $ref: "#/components/responses/Error" }
+  /api/v1/notifications/read:
+    post:
+      tags: [notifications]
+      operationId: readNotifications
+      summary: Mark all notifications read
+      responses:
+        "204": { description: Done }
+        "401": { $ref: "#/components/responses/Error" }
   /api/v1/notes:
     get:
       tags: [notes]
@@ -561,6 +961,25 @@ components:
       in: path
       required: true
       schema: { type: string }
+    PostId:
+      name: postId
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    Username:
+      name: username
+      in: path
+      required: true
+      schema: { type: string }
+    Cursor:
+      name: cursor
+      in: query
+      description: "`nextCursor` of the previous page"
+      schema: { type: string }
+    Limit:
+      name: limit
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
     Table:
       name: table
       in: path
@@ -598,11 +1017,15 @@ components:
 
     User:
       type: object
-      required: [id, email, name, role, emailVerifiedAt, telegramChatId, telegramUsername, createdAt, updatedAt]
+      required: [id, email, name, username, bio, location, website, role, emailVerifiedAt, telegramChatId, telegramUsername, createdAt, updatedAt]
       properties:
         id: { type: string, format: uuid }
         email: { type: string, format: email }
         name: { type: string }
+        username: { type: string, description: "Public handle, unique (case-insensitive)" }
+        bio: { type: string }
+        location: { type: string }
+        website: { type: string }
         role: { type: string, enum: [user, admin] }
         emailVerifiedAt: { type: [string, "null"], format: date-time }
         telegramChatId: { type: [integer, "null"], format: int64 }
@@ -627,6 +1050,7 @@ components:
         email: { type: string, format: email, maxLength: 254 }
         password: { type: string, minLength: 8, maxLength: 72 }
         name: { type: string, maxLength: 100 }
+        username: { type: string, pattern: "^[A-Za-z0-9_]{3,15}$", description: Derived from the email when omitted }
     LoginRequest:
       type: object
       required: [email, password]
@@ -656,8 +1080,13 @@ components:
         password: { type: string, minLength: 8, maxLength: 72 }
     UpdateMeRequest:
       type: object
+      description: Only the fields present are changed.
       properties:
-        name: { type: string, maxLength: 100 }
+        name: { type: string, maxLength: 50 }
+        username: { type: string, pattern: "^[A-Za-z0-9_]{3,15}$" }
+        bio: { type: string, maxLength: 160 }
+        location: { type: string, maxLength: 30 }
+        website: { type: string, maxLength: 100, description: "http(s) link; https:// is added when missing" }
     ChangePasswordRequest:
       type: object
       required: [currentPassword, newPassword]
@@ -701,14 +1130,135 @@ components:
         title: { type: string, minLength: 1, maxLength: 200 }
         body: { type: string, maxLength: 10000 }
 
+    UserRef:
+      type: object
+      required: [id, username, name]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        name: { type: string }
+    UserSummary:
+      type: object
+      required: [id, username, name, bio, following, followsYou]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        name: { type: string }
+        bio: { type: string }
+        following: { type: boolean, description: You follow them }
+        followsYou: { type: boolean }
+    UserPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/UserSummary" }
+        nextCursor: { type: [string, "null"] }
+    Profile:
+      type: object
+      required: [id, username, name, bio, location, website, createdAt, followersCount, followingCount, postsCount, following, followsYou, isMe]
+      properties:
+        id: { type: string, format: uuid }
+        username: { type: string }
+        name: { type: string }
+        bio: { type: string }
+        location: { type: string }
+        website: { type: string }
+        createdAt: { type: string, format: date-time }
+        followersCount: { type: integer }
+        followingCount: { type: integer }
+        postsCount: { type: integer }
+        following: { type: boolean }
+        followsYou: { type: boolean }
+        isMe: { type: boolean }
+    Post:
+      type: object
+      required: [id, body, author, replyToId, replyToUsername, createdAt, replyCount, repostCount, likeCount, viewCount, liked, reposted]
+      properties:
+        id: { type: string, format: uuid }
+        body: { type: string, maxLength: 280 }
+        author: { $ref: "#/components/schemas/UserRef" }
+        replyToId: { type: [string, "null"], format: uuid }
+        replyToUsername: { type: [string, "null"] }
+        createdAt: { type: string, format: date-time }
+        replyCount: { type: integer }
+        repostCount: { type: integer }
+        likeCount: { type: integer }
+        viewCount: { type: integer, description: People who opened the post }
+        liked: { type: boolean }
+        reposted: { type: boolean }
+    CreatePostRequest:
+      type: object
+      required: [body]
+      properties:
+        body: { type: string, minLength: 1, maxLength: 280 }
+        replyToId: { type: [string, "null"], format: uuid }
+    PostDetail:
+      type: object
+      required: [post, ancestors]
+      properties:
+        post: { $ref: "#/components/schemas/Post" }
+        ancestors:
+          type: array
+          description: Posts this one replies to, oldest first
+          items: { $ref: "#/components/schemas/Post" }
+    FeedItem:
+      type: object
+      required: [post, repostedBy, at]
+      properties:
+        post: { $ref: "#/components/schemas/Post" }
+        repostedBy:
+          oneOf:
+            - $ref: "#/components/schemas/UserRef"
+            - type: "null"
+        at: { type: string, format: date-time, description: "Sort time: posted, reposted, liked or viewed" }
+    FeedPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/FeedItem" }
+        nextCursor: { type: [string, "null"] }
+    Trend:
+      type: object
+      required: [tag, posts]
+      properties:
+        tag: { type: string, description: "Hashtag with #" }
+        posts: { type: integer }
+    Notification:
+      type: object
+      required: [id, kind, actor, post, createdAt, read]
+      properties:
+        id: { type: string, format: uuid }
+        kind: { type: string, enum: [like, repost, reply, mention, follow] }
+        actor: { $ref: "#/components/schemas/UserRef" }
+        post:
+          description: "The liked/reposted post, or the reply/mention itself; null for follows"
+          oneOf:
+            - $ref: "#/components/schemas/Post"
+            - type: "null"
+        createdAt: { type: string, format: date-time }
+        read: { type: boolean }
+    NotificationPage:
+      type: object
+      required: [items, nextCursor]
+      properties:
+        items:
+          type: array
+          items: { $ref: "#/components/schemas/Notification" }
+        nextCursor: { type: [string, "null"] }
+
     Stats:
       type: object
-      required: [users, verifiedUsers, telegramLinked, notes, usersLast7Days, activeSessions, databaseSizeMiB]
+      required: [users, verifiedUsers, telegramLinked, notes, posts, usersLast7Days, activeSessions, databaseSizeMiB]
       properties:
         users: { type: integer }
         verifiedUsers: { type: integer }
         telegramLinked: { type: integer }
         notes: { type: integer }
+        posts: { type: integer }
         usersLast7Days: { type: integer }
         activeSessions: { type: integer }
         databaseSizeMiB: { type: integer }

@@ -3,8 +3,9 @@ import { HttpTestingController, provideHttpClientTesting } from '@angular/common
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
 import { AuthResponse, AuthService, authInterceptor } from '@samec/shared';
-import { App } from './app';
-import { describeUserAgent } from './pages/profile';
+import { describeUserAgent } from './core/user-agent';
+import { relativeTime, segments } from './core/format';
+import { AuthLayout } from './layout/auth-layout';
 
 const inMs = (ms: number) => new Date(Date.now() + ms).toISOString();
 
@@ -18,6 +19,10 @@ function authResponse(access: string, refresh: string, accessTtlMs = 15 * 60_000
       id: '1',
       email: 'a@b.c',
       name: 'Alice',
+      username: 'alice',
+      bio: '',
+      location: '',
+      website: '',
       role: 'user',
       emailVerifiedAt: null,
       telegramChatId: null,
@@ -60,7 +65,7 @@ describe('web app', () => {
   }
 
   it('shows sign-in links for guests', async () => {
-    const fixture = TestBed.createComponent(App);
+    const fixture = TestBed.createComponent(AuthLayout);
     await fixture.whenStable();
     expect(fixture.nativeElement.textContent).toContain('Sign in');
   });
@@ -129,6 +134,27 @@ describe('web app', () => {
     const req = ctrl.expectOne('/api/v1/auth/logout');
     expect(req.request.headers.get('Authorization')).toBe('Bearer access-1');
     req.flush(null, { status: 204, statusText: 'No Content' });
+  });
+
+  it('splits post text into mentions, hashtags and links', () => {
+    expect(segments('hi @bob, see #Samec https://example.com/x.')).toEqual([
+      { kind: 'text', text: 'hi ' },
+      { kind: 'mention', text: '@bob', username: 'bob' },
+      { kind: 'text', text: ', see ' },
+      { kind: 'tag', text: '#Samec' },
+      { kind: 'text', text: ' ' },
+      { kind: 'url', text: 'example.com/x', href: 'https://example.com/x' },
+      { kind: 'text', text: '.' },
+    ]);
+    expect(segments('mail a@b.com')).toEqual([{ kind: 'text', text: 'mail a@b.com' }]);
+  });
+
+  it('formats timeline times', () => {
+    const now = new Date('2026-12-06T12:00:00Z').getTime();
+    expect(relativeTime('2026-12-06T11:59:58Z', now)).toBe('now');
+    expect(relativeTime('2026-12-06T11:15:00Z', now)).toBe('45m');
+    expect(relativeTime('2026-12-06T09:00:00Z', now)).toBe('3h');
+    expect(relativeTime('2025-03-01T12:00:00Z', now)).toBe('Mar 1, 2025');
   });
 
   it('labels devices from the user agent', () => {

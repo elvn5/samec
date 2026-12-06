@@ -105,6 +105,7 @@ type registerReq struct {
 	Email    string `json:"email" binding:"required,email,max=254"`
 	Password string `json:"password" binding:"required"`
 	Name     string `json:"name" binding:"max=100"`
+	Username string `json:"username" binding:"max=15"`
 }
 
 func (s *Server) register(c *gin.Context) {
@@ -122,7 +123,7 @@ func (s *Server) register(c *gin.Context) {
 		fail(c, http.StatusBadRequest, err.Error())
 		return
 	}
-	u, err := s.store.CreateUser(c.Request.Context(), req.Email, req.Name, hash, "user")
+	u, err := s.store.CreateUser(c.Request.Context(), req.Email, req.Name, req.Username, hash, "user")
 	if errors.Is(err, store.ErrConflict) {
 		fail(c, http.StatusConflict, "email is already registered")
 		return

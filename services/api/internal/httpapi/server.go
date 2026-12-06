@@ -85,6 +85,34 @@ func (s *Server) Router() *gin.Engine {
 	me.DELETE("/sessions/:id", s.revokeSession)
 	me.POST("/telegram", s.createTelegramLink)
 	me.DELETE("/telegram", s.unlinkTelegram)
+	me.GET("/history", s.history)
+	me.DELETE("/history", s.clearHistory)
+	me.PUT("/history/:postId", s.recordView)
+	me.DELETE("/history/:postId", s.deleteView)
+
+	social := v1.Group("", s.requireAuth())
+	social.GET("/feed", s.homeFeed)
+	social.POST("/posts", s.createPost)
+	social.GET("/posts/:id", s.getPost)
+	social.DELETE("/posts/:id", s.deletePost)
+	social.GET("/posts/:id/replies", s.postReplies)
+	social.PUT("/posts/:id/like", s.setLike(true))
+	social.DELETE("/posts/:id/like", s.setLike(false))
+	social.PUT("/posts/:id/repost", s.setRepost(true))
+	social.DELETE("/posts/:id/repost", s.setRepost(false))
+	social.GET("/users/:username", s.getProfile)
+	social.GET("/users/:username/posts", s.userPosts)
+	social.GET("/users/:username/followers", s.userFollows("followers"))
+	social.GET("/users/:username/following", s.userFollows("following"))
+	social.PUT("/users/:username/follow", s.setFollow(true))
+	social.DELETE("/users/:username/follow", s.setFollow(false))
+	social.GET("/search/posts", s.searchPosts)
+	social.GET("/search/users", s.searchUsers)
+	social.GET("/explore/trends", s.trends)
+	social.GET("/explore/who-to-follow", s.whoToFollow)
+	social.GET("/notifications", s.listNotifications)
+	social.GET("/notifications/unread-count", s.unreadNotifications)
+	social.POST("/notifications/read", s.readNotifications)
 
 	notes := v1.Group("/notes", s.requireAuth())
 	notes.GET("", s.listNotes)
@@ -138,6 +166,8 @@ func (s *Server) storeErr(c *gin.Context, err error) {
 		fail(c, http.StatusNotFound, "not found")
 	case errors.Is(err, store.ErrConflict):
 		fail(c, http.StatusConflict, "already exists")
+	case errors.Is(err, store.ErrForbidden):
+		fail(c, http.StatusForbidden, "forbidden")
 	case errors.As(err, &ve):
 		fail(c, http.StatusBadRequest, ve.Msg)
 	default:

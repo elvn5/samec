@@ -5,7 +5,7 @@ import (
 	"errors"
 	"time"
 
-	"samec/api/internal/store/sqlcdb"
+	"github.com/uptrace/bun"
 )
 
 type Session struct {
@@ -18,9 +18,9 @@ type Session struct {
 	Current    bool      `json:"current"`
 }
 
-func toSession(s sqlcdb.Session) Session {
+func toSession(s sessionRow) Session {
 	return Session{
-		ID: s.ID, UserAgent: s.UserAgent, IP: s.Ip,
+		ID: s.ID, UserAgent: s.UserAgent, IP: s.IP,
 		CreatedAt: s.CreatedAt, LastUsedAt: s.LastUsedAt, ExpiresAt: s.ExpiresAt,
 	}
 }
@@ -39,14 +39,14 @@ func truncate(s string, n int) string {
 }
 
 func (s *Store) CreateSession(ctx context.Context, userID, refreshHash string, meta SessionMeta, ttl time.Duration) (Session, error) {
-	row, err := s.q.CreateSession(ctx, sqlcdb.CreateSessionParams{
+	row := sessionRow{
 		UserID:           userID,
 		RefreshTokenHash: refreshHash,
 		UserAgent:        truncate(meta.UserAgent, 300),
-		Ip:               truncate(meta.IP, 64),
+		IP:               truncate(meta.IP, 64),
 		ExpiresAt:        time.Now().Add(ttl),
-	})
-	if err != nil {
+	}
+	if _, err := s.db.NewInsert().Model(&row).Returning("*").Exec(ctx); err != nil {
 		return Session{}, mapErr(err)
 	}
 	return toSession(row), nil
@@ -55,11 +55,14 @@ func (s *Store) CreateSession(ctx context.Context, userID, refreshHash string, m
 // RotateRefreshToken replaces oldHash with newHash and returns the session and its user.
 // Errors: ErrNotFound (unknown/expired/revoked token), ErrTokenReused (old token replayed → session revoked).
 func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, newHash string, meta SessionMeta, ttl time.Duration) (Session, User, error) {
-	cur, err := s.q.GetSessionByRefreshHash(ctx, oldHash)
-	if errors.Is(mapErr(err), ErrNotFound) {
+	var cur sessionRow
+	err := mapErr(s.db.NewSelect().Model(&cur).Where("refresh_token_hash = ?", oldHash).Scan(ctx))
+	if errors.Is(err, ErrNotFound) {
 		// Not the current token. If it is the previous one, someone is replaying a rotated token.
-		if prev, perr := s.q.GetSessionByPreviousHash(ctx, &oldHash); perr == nil {
-			if rerr := s.q.RevokeSessionByID(ctx, prev.ID); rerr != nil {
+		var prev sessionRow
+		if perr := s.db.NewSelect().Model(&prev).Where("previous_token_hash = ?", oldHash).Scan(ctx); perr == nil {
+			if _, rerr := s.db.NewUpdate().Model((*sessionRow)(nil)).Set("revoked_at = now()").
+				Where("id = ? AND revoked_at IS NULL", prev.ID).Exec(ctx); rerr != nil {
 				return Session{}, User{}, rerr
 			}
 			return Session{}, User{}, ErrTokenReused
@@ -70,14 +73,17 @@ func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, newHash string,
 		return Session{}, User{}, err
 	}
 
-	row, err := s.q.RotateSession(ctx, sqlcdb.RotateSessionParams{
-		ID:        cur.ID,
-		OldHash:   oldHash,
-		NewHash:   newHash,
-		ExpiresAt: time.Now().Add(ttl),
-		UserAgent: truncate(meta.UserAgent, 300),
-		Ip:        truncate(meta.IP, 64),
-	})
+	// Rotation succeeds only if the token is still the current one (guards against concurrent refreshes).
+	var row sessionRow
+	err = s.db.NewUpdate().Model((*sessionRow)(nil)).
+		Set("previous_token_hash = refresh_token_hash").
+		Set("refresh_token_hash = ?", newHash).
+		Set("last_used_at = now()").
+		Set("expires_at = ?", time.Now().Add(ttl)).
+		Set("user_agent = ?", truncate(meta.UserAgent, 300)).
+		Set("ip = ?", truncate(meta.IP, 64)).
+		Where("id = ? AND refresh_token_hash = ? AND revoked_at IS NULL AND expires_at > now()", cur.ID, oldHash).
+		Returning("*").Scan(ctx, &row)
 	if err != nil {
 		return Session{}, User{}, mapErr(err) // revoked, expired or lost a concurrent race
 	}
@@ -88,8 +94,13 @@ func (s *Store) RotateRefreshToken(ctx context.Context, oldHash, newHash string,
 	return toSession(row), u, nil
 }
 
+func activeSessions(q *bun.SelectQuery) *bun.SelectQuery {
+	return q.Where("revoked_at IS NULL AND expires_at > now()")
+}
+
 func (s *Store) SessionActive(ctx context.Context, sessionID, userID string) (bool, error) {
-	ok, err := s.q.IsSessionActive(ctx, sqlcdb.IsSessionActiveParams{ID: sessionID, UserID: userID})
+	ok, err := activeSessions(s.db.NewSelect().Model((*sessionRow)(nil))).
+		Where("id = ? AND user_id = ?", sessionID, userID).Exists(ctx)
 	if errors.Is(mapErr(err), ErrNotFound) {
 		return false, nil
 	}
@@ -97,8 +108,9 @@ func (s *Store) SessionActive(ctx context.Context, sessionID, userID string) (bo
 }
 
 func (s *Store) ListSessions(ctx context.Context, userID, currentID string) ([]Session, error) {
-	rows, err := s.q.ListActiveSessions(ctx, userID)
-	if err != nil {
+	var rows []sessionRow
+	if err := activeSessions(s.db.NewSelect().Model(&rows)).
+		Where("user_id = ?", userID).Order("last_used_at DESC").Scan(ctx); err != nil {
 		return nil, mapErr(err)
 	}
 	out := make([]Session, 0, len(rows))
@@ -111,26 +123,29 @@ func (s *Store) ListSessions(ctx context.Context, userID, currentID string) ([]S
 }
 
 func (s *Store) RevokeSession(ctx context.Context, userID, sessionID string) error {
-	n, err := s.q.RevokeSession(ctx, sqlcdb.RevokeSessionParams{ID: sessionID, UserID: userID})
-	if err != nil {
-		return mapErr(err)
-	}
-	if n == 0 {
-		return ErrNotFound
-	}
-	return nil
+	return mustAffect(s.db.NewUpdate().Model((*sessionRow)(nil)).Set("revoked_at = now()").
+		Where("id = ? AND user_id = ? AND revoked_at IS NULL", sessionID, userID).Exec(ctx))
 }
 
 // RevokeUserSessions revokes every session of the user except keepID ("" = revoke all).
 func (s *Store) RevokeUserSessions(ctx context.Context, userID, keepID string) (int64, error) {
-	var keep *string
+	q := s.db.NewUpdate().Model((*sessionRow)(nil)).Set("revoked_at = now()").
+		Where("user_id = ? AND revoked_at IS NULL", userID)
 	if keepID != "" {
-		keep = &keepID
+		q = q.Where("id <> ?", keepID)
 	}
-	n, err := s.q.RevokeUserSessions(ctx, sqlcdb.RevokeUserSessionsParams{UserID: userID, KeepID: keep})
-	return n, mapErr(err)
+	res, err := q.Exec(ctx)
+	if err != nil {
+		return 0, mapErr(err)
+	}
+	return res.RowsAffected()
 }
 
 func (s *Store) DeleteStaleSessions(ctx context.Context) (int64, error) {
-	return s.q.DeleteStaleSessions(ctx)
+	res, err := s.db.NewDelete().Model((*sessionRow)(nil)).
+		Where("expires_at < now() - interval '30 days' OR revoked_at < now() - interval '30 days'").Exec(ctx)
+	if err != nil {
+		return 0, err
+	}
+	return res.RowsAffected()
 }

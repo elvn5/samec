@@ -22,7 +22,7 @@
 |---|---|
 | `services/api` | REST API на Go + gin: авторизация (JWT), регистрация, подтверждение email, сброс пароля, заметки, универсальный admin API для таблиц БД, внутренние эндпоинты для бота. Миграции встроены (`internal/db/migrations`). |
 | `services/bot` | Telegram-бот на Go без внешних зависимостей: привязка аккаунта (`/start <код>`), `/me`, `/unlink`, `/stats` (для админов). HTTP `POST /notify` — API шлёт через него уведомления. |
-| `web/` | Angular workspace: `projects/web` (сайт), `projects/admin` (админ-панель), `projects/shared` (общие модели, auth-сервис, interceptor, guards, стили). |
+| `web/` | Angular workspace: `projects/web` (сайт: Home, Explore, Notifications, History, Profile, Settings), `projects/admin` (админ-панель), `projects/shared` (общие модели, API-клиенты, auth-сервис, interceptor, guards, тема). UI-кит — PrimeNG с собственным пресетом (`shared/src/theme.ts`): цвета берутся из CSS-переменных `shared/styles/base.css` (темы Default / Dim / Lights out и шесть акцентных цветов, переключаются в Settings → Display). |
 | `mobile/` | Kotlin Multiplatform + Compose Multiplatform: `composeApp` (общий UI и Ktor-клиент), `iosApp` (оболочка на SwiftUI, проект генерируется XcodeGen). |
 | `infra/caddy` | Caddyfile edge-прокси (HTTPS, заголовки безопасности, маршрутизация). |
 | `infra/backup` | Образ бэкапов: `pg_dump` по cron, проверка архива, ротация, копия вне сервера через rclone, `restore.sh`. |
@@ -128,7 +128,6 @@ Access-токен (JWT, `JWT_TTL`, по умолчанию 15 минут) при
 
 | Что | Команда | Где проверяется в CI |
 |---|---|---|
-| SQL-запросы → Go (`internal/store/queries` → `sqlcdb`) | `sqlc generate` в `services/api` | `sqlc diff` |
 | OpenAPI → TypeScript (`web/projects/shared/src/api.gen.ts`) | `npm run gen:api` в `web` | `npm run check:api` |
 | Все маршруты gin описаны в спеке и наоборот | `go test ./internal/httpapi` | тесты API |
 | Валидность спеки | `npx @redocly/cli lint openapi/openapi.yaml` | job API |
@@ -137,7 +136,9 @@ Access-токен (JWT, `JWT_TTL`, по умолчанию 15 минут) при
 
 Интеграционные тесты API работают с настоящим Postgres: `TEST_DATABASE_URL=postgres://... go test ./...` (на каждый тест создаётся отдельная БД с миграциями) или без своего сервера — `SAMEC_EMBEDDED_PG=1 go test ./...` (скачает встроенный Postgres). Без этих переменных интеграционные тесты пропускаются.
 
-Порядок изменения API: миграция → запрос в `queries/*.sql` + `sqlc generate` → хендлер → описание в `openapi.yaml` → `npm run gen:api`.
+Доступ к БД — ORM [Bun](https://bun.uptrace.dev) поверх общего пула pgx: модели таблиц в `internal/store/models.go`, запросы в `internal/store/*.go`. Схемой владеют SQL-миграции, Bun таблицы не создаёт.
+
+Порядок изменения API: миграция → модель/запрос в `internal/store` → хендлер → описание в `openapi.yaml` → `npm run gen:api`.
 
 ## Настройка серверов (staging и production)
 

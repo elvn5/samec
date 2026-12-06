@@ -1,192 +1,274 @@
+/*
+ * Samec design tokens: one palette for the site and the admin panel.
+ * Three display themes (html[data-theme]): light, dim, dark ("lights out"),
+ * and six accent colours (html[data-accent]). ThemeService sets both attributes;
+ * PrimeNG components read the same variables through the preset in theme.ts.
+ */
+@layer base, primeng;
+
+:root,
+:root[data-theme='light'] {
+  --x-bg: #ffffff;
+  --x-bg-translucent: rgb(255 255 255 / 0.85);
+  --x-surface: #f7f9f9; /* sidebar cards */
+  --x-input: #eff3f4; /* search field */
+  --x-elevated: #ffffff; /* menus, dialogs */
+  --x-hover: rgb(15 20 25 / 0.03); /* post hover */
+  --x-hover-strong: rgb(15 20 25 / 0.1); /* nav items, icon buttons */
+  --x-text: #0f1419;
+  --x-muted: #536471;
+  --x-border: #eff3f4;
+  --x-border-strong: #cfd9de;
+  --x-inverse-bg: #0f1419; /* "Follow" buttons */
+  --x-inverse-text: #ffffff;
+  --x-mask: rgb(0 0 0 / 0.4);
+  --x-shadow: rgb(101 119 134 / 0.2) 0 0 15px, rgb(101 119 134 / 0.15) 0 0 3px 1px;
+  color-scheme: light;
+}
+
+:root[data-theme='dim'] {
+  --x-bg: #15202b;
+  --x-bg-translucent: rgb(21 32 43 / 0.85);
+  --x-surface: #1e2732;
+  --x-input: #273340;
+  --x-elevated: #15202b;
+  --x-hover: rgb(255 255 255 / 0.03);
+  --x-hover-strong: rgb(247 249 249 / 0.1);
+  --x-text: #f7f9f9;
+  --x-muted: #8b98a5;
+  --x-border: #38444d;
+  --x-border-strong: #4f5b66;
+  --x-inverse-bg: #f7f9f9;
+  --x-inverse-text: #0f1419;
+  --x-mask: rgb(91 112 131 / 0.4);
+  --x-shadow: rgb(136 153 166 / 0.2) 0 0 15px, rgb(136 153 166 / 0.15) 0 0 3px 1px;
+  color-scheme: dark;
+}
+
+:root[data-theme='dark'] {
+  --x-bg: #000000;
+  --x-bg-translucent: rgb(0 0 0 / 0.65);
+  --x-surface: #16181c;
+  --x-input: #202327;
+  --x-elevated: #000000;
+  --x-hover: rgb(255 255 255 / 0.03);
+  --x-hover-strong: rgb(231 233 234 / 0.1);
+  --x-text: #e7e9ea;
+  --x-muted: #71767b;
+  --x-border: #2f3336;
+  --x-border-strong: #536471;
+  --x-inverse-bg: #eff3f4;
+  --x-inverse-text: #0f1419;
+  --x-mask: rgb(91 112 131 / 0.4);
+  --x-shadow: rgb(255 255 255 / 0.2) 0 0 15px, rgb(255 255 255 / 0.15) 0 0 3px 1px;
+  color-scheme: dark;
+}
+
 :root {
-  --bg: #f6f7fb;
-  --surface: #ffffff;
-  --text: #1c1d22;
-  --muted: #6b7080;
-  --border: #e3e5ec;
-  --primary: #4f46e5;
-  --primary-text: #ffffff;
-  --danger: #dc2626;
-  --success: #16a34a;
-  --radius: 10px;
-  --shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 4px 16px rgb(0 0 0 / 0.04);
-  color-scheme: light dark;
-  font-family:
-    system-ui,
-    -apple-system,
-    'Segoe UI',
-    Roboto,
-    sans-serif;
+  --x-accent: #1d9bf0;
+  --x-accent-hover: color-mix(in srgb, var(--x-accent) 90%, #000);
+  --x-accent-soft: color-mix(in srgb, var(--x-accent) 10%, transparent);
+  --x-on-accent: #ffffff;
+  --x-like: #f91880;
+  --x-repost: #00ba7c;
+  --x-danger: #f4212e;
+  --x-success: #00ba7c;
+  --x-warning: #ffd400;
+  --x-radius-card: 16px;
+  --x-font:
+    -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, 'Noto Sans', sans-serif,
+    'Apple Color Emoji', 'Segoe UI Emoji';
+
+  /* Older names, still used by the admin panel. */
+  --bg: var(--x-bg);
+  --surface: var(--x-bg);
+  --text: var(--x-text);
+  --muted: var(--x-muted);
+  --border: var(--x-border);
+  --primary: var(--x-accent);
+  --primary-text: var(--x-on-accent);
+  --danger: var(--x-danger);
+  --success: var(--x-success);
+  --radius: var(--x-radius-card);
+  --shadow: none;
 }
 
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #111217;
-    --surface: #1b1d24;
-    --text: #e8e9ee;
-    --muted: #9a9fb0;
-    --border: #2c2f39;
-    --primary: #6d66f0;
+:root[data-accent='yellow'] {
+  --x-accent: #ffd400;
+  --x-on-accent: #0f1419;
+}
+:root[data-accent='pink'] {
+  --x-accent: #f91880;
+}
+:root[data-accent='purple'] {
+  --x-accent: #7856ff;
+}
+:root[data-accent='orange'] {
+  --x-accent: #ff7a00;
+}
+:root[data-accent='green'] {
+  --x-accent: #00ba7c;
+}
+
+@layer base {
+  * {
+    box-sizing: border-box;
   }
-}
+  html {
+    font-family: var(--x-font);
+    font-size: 15px;
+    -webkit-font-smoothing: antialiased;
+  }
+  body {
+    margin: 0;
+    background: var(--x-bg);
+    color: var(--x-text);
+    line-height: 20px;
+    overflow-y: scroll;
+  }
+  a {
+    color: var(--x-accent);
+    text-decoration: none;
+  }
+  a:hover {
+    text-decoration: underline;
+  }
+  h1,
+  h2,
+  h3 {
+    line-height: 1.2;
+    margin: 0;
+  }
+  ::selection {
+    background: color-mix(in srgb, var(--x-accent) 35%, transparent);
+  }
 
-* {
-  box-sizing: border-box;
-}
-body {
-  margin: 0;
-  background: var(--bg);
-  color: var(--text);
-  line-height: 1.5;
-}
-a {
-  color: var(--primary);
-}
-h1,
-h2,
-h3 {
-  line-height: 1.2;
-}
+  .container {
+    max-width: 960px;
+    margin: 0 auto;
+    padding: 24px 16px;
+  }
+  .card {
+    background: var(--x-bg);
+    border: 1px solid var(--x-border);
+    border-radius: var(--x-radius-card);
+    padding: 20px;
+  }
+  .stack {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .row {
+    display: flex;
+    gap: 12px;
+    align-items: center;
+    flex-wrap: wrap;
+  }
+  .spacer {
+    flex: 1;
+  }
+  .grow {
+    flex: 1;
+    min-width: 0;
+  }
+  .muted {
+    color: var(--x-muted);
+  }
+  .error {
+    color: var(--x-danger);
+  }
+  .success {
+    color: var(--x-success);
+  }
 
-.container {
-  max-width: 960px;
-  margin: 0 auto;
-  padding: 24px 16px;
-}
-.card {
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-radius: var(--radius);
-  box-shadow: var(--shadow);
-  padding: 24px;
-}
-.stack {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-.row {
-  display: flex;
-  gap: 12px;
-  align-items: center;
-  flex-wrap: wrap;
-}
-.spacer {
-  flex: 1;
-}
-.muted {
-  color: var(--muted);
-}
-.error {
-  color: var(--danger);
-}
-.success {
-  color: var(--success);
-}
-.auth-card {
-  max-width: 400px;
-  margin: 48px auto;
-}
+  label {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    font-size: 13px;
+    color: var(--x-muted);
+  }
+  input,
+  textarea,
+  select {
+    font: inherit;
+    color: var(--x-text);
+    background: var(--x-bg);
+    border: 1px solid var(--x-border-strong);
+    border-radius: 4px;
+    padding: 10px 12px;
+  }
+  input:focus,
+  textarea:focus,
+  select:focus {
+    outline: none;
+    border-color: var(--x-accent);
+    box-shadow: 0 0 0 1px var(--x-accent);
+  }
+  textarea {
+    min-height: 90px;
+    resize: vertical;
+  }
 
-label {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  font-size: 14px;
-  color: var(--muted);
-}
-input,
-textarea,
-select {
-  font: inherit;
-  color: var(--text);
-  background: var(--bg);
-  border: 1px solid var(--border);
-  border-radius: 8px;
-  padding: 9px 12px;
-}
-input:focus,
-textarea:focus,
-select:focus {
-  outline: 2px solid var(--primary);
-  outline-offset: -1px;
-}
-textarea {
-  min-height: 90px;
-  resize: vertical;
-}
+  /* Plain buttons (admin panel); PrimeNG buttons style themselves. */
+  button:where(:not([class*='p-'])),
+  .btn {
+    font: inherit;
+    font-weight: 700;
+    cursor: pointer;
+    border: 1px solid transparent;
+    border-radius: 9999px;
+    padding: 8px 16px;
+    background: var(--x-inverse-bg);
+    color: var(--x-inverse-text);
+    text-decoration: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+  button:where(:not([class*='p-'])):disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+  button.secondary,
+  .btn.secondary {
+    background: transparent;
+    color: var(--x-text);
+    border-color: var(--x-border-strong);
+  }
+  button.danger {
+    background: var(--x-danger);
+    color: #fff;
+  }
+  button.link {
+    background: none;
+    color: var(--x-accent);
+    padding: 0;
+  }
 
-button,
-.btn {
-  font: inherit;
-  cursor: pointer;
-  border: 1px solid transparent;
-  border-radius: 8px;
-  padding: 9px 16px;
-  background: var(--primary);
-  color: var(--primary-text);
-  text-decoration: none;
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-}
-button:disabled {
-  opacity: 0.6;
-  cursor: default;
-}
-button.secondary,
-.btn.secondary {
-  background: transparent;
-  color: var(--text);
-  border-color: var(--border);
-}
-button.danger {
-  background: var(--danger);
-}
-button.link {
-  background: none;
-  color: var(--primary);
-  padding: 0;
-}
-
-table {
-  width: 100%;
-  border-collapse: collapse;
-  font-size: 14px;
-}
-th,
-td {
-  text-align: left;
-  padding: 8px 10px;
-  border-bottom: 1px solid var(--border);
-  vertical-align: top;
-}
-th {
-  color: var(--muted);
-  font-weight: 600;
-  white-space: nowrap;
-}
-.badge {
-  display: inline-block;
-  font-size: 12px;
-  padding: 2px 8px;
-  border-radius: 99px;
-  background: var(--border);
-}
-.grow {
-  flex: 1;
-  min-width: 0;
-}
-.sessions {
-  list-style: none;
-  margin: 0;
-  padding: 0;
-}
-.sessions li {
-  padding: 10px 0;
-  border-bottom: 1px solid var(--border);
-  align-items: center;
-}
-.sessions li:last-child {
-  border-bottom: 0;
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 14px;
+  }
+  th,
+  td {
+    text-align: left;
+    padding: 8px 10px;
+    border-bottom: 1px solid var(--x-border);
+    vertical-align: top;
+  }
+  th {
+    color: var(--x-muted);
+    font-weight: 700;
+    white-space: nowrap;
+  }
+  .badge {
+    display: inline-block;
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 99px;
+    background: var(--x-input);
+  }
 }

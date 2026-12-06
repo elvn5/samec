@@ -17,7 +17,7 @@ var ctx = context.Background()
 
 func newUser(t *testing.T, st *store.Store, email string) store.User {
 	t.Helper()
-	u, err := st.CreateUser(ctx, email, "Test", "hash", "user")
+	u, err := st.CreateUser(ctx, email, "Test", "", "hash", "user")
 	if err != nil {
 		t.Fatalf("create user: %v", err)
 	}
@@ -31,7 +31,7 @@ func TestUsers(t *testing.T) {
 	if u.Email != "alice@example.com" || u.Role != "user" || u.EmailVerifiedAt != nil {
 		t.Fatalf("unexpected user: %+v", u)
 	}
-	if _, err := st.CreateUser(ctx, "ALICE@example.com", "", "h", "user"); !errors.Is(err, store.ErrConflict) {
+	if _, err := st.CreateUser(ctx, "ALICE@example.com", "", "", "h", "user"); !errors.Is(err, store.ErrConflict) {
 		t.Fatalf("duplicate email (case-insensitive) must conflict, got %v", err)
 	}
 	got, err := st.UserByEmail(ctx, "alice@EXAMPLE.com")

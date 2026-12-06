@@ -15,5 +15,17 @@ export type AdminTable = Schemas['AdminTable'];
 export type Row = Schemas['Row'];
 export type RowsPage = Schemas['RowsPage'];
 export type ApiError = Schemas['Error'];
+export type UserRef = Schemas['UserRef'];
+export type UserSummary = Schemas['UserSummary'];
+export type UserPage = Schemas['UserPage'];
+export type Profile = Schemas['Profile'];
+export type Post = Schemas['Post'];
+export type PostDetail = Schemas['PostDetail'];
+export type FeedItem = Schemas['FeedItem'];
+export type FeedPage = Schemas['FeedPage'];
+export type Trend = Schemas['Trend'];
+export type Notification = Schemas['Notification'];
+export type NotificationPage = Schemas['NotificationPage'];
+export type UpdateMeRequest = Schemas['UpdateMeRequest'];
 
 export type { components, paths } from './api.gen';
