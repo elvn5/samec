@@ -193,7 +193,7 @@ func (s *Store) postsByID(ctx context.Context, viewer string, ids []string) (map
 		return out, nil
 	}
 	var rows []postRow
-	err := s.db.NewRaw(postsSQL, viewer, bun.In(ids)).Scan(ctx, &rows)
+	err := s.db.NewRaw(postsSQL, viewer, bun.List(ids)).Scan(ctx, &rows)
 	if err != nil {
 		return nil, mapErr(err)
 	}
@@ -243,7 +243,7 @@ func (s *Store) CreatePost(ctx context.Context, authorID, body string, replyToID
 		}
 		if handles := mentions(body); len(handles) > 0 {
 			var ids []string
-			if err := tx.NewSelect().Model((*User)(nil)).Column("id").Where("lower(username) IN (?)", bun.In(handles)).Scan(ctx, &ids); err != nil {
+			if err := tx.NewSelect().Model((*User)(nil)).Column("id").Where("lower(username) IN (?)", bun.List(handles)).Scan(ctx, &ids); err != nil {
 				return mapErr(err)
 			}
 			for _, id := range ids {
