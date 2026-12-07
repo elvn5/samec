@@ -1,0 +1,8 @@
+# samec staging: stack Caddy on 127.0.0.1:8300 (CADDY_SITE_SCHEME=http://) routes by Host.
+131.222.133.200.sslip.io, admin.131.222.133.200.sslip.io {
+	import log
+	request_body {
+		max_size 2MB
+	}
+	import rp 127.0.0.1:8300
+}

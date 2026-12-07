@@ -157,13 +157,27 @@ Access-токен (JWT, `JWT_TTL`, по умолчанию 15 минут) при
 | var | `APP_URL` | `https://staging.example.com` / `https://example.com` (smoke test и URL API для APK) |
 | secret (prod, опц.) | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | подпись release APK |
 
-### Сервер, где 80/443 уже занял nginx (текущий staging)
+### Общий сервер: edge-Caddy
+
+Если на сервере живёт несколько проектов, порты 80/443 держит один общий Caddy из `infra/edge` (отдельный compose-проект, `network_mode: host`), а стек samec слушает только `127.0.0.1:8300` с `CADDY_SITE_SCHEME=http://`. Каждый проект — один файл в `sites/*.caddy`; сертификаты Let's Encrypt Caddy выпускает и продлевает сам.
+
+Образ собирается с плагином `caddy-ratelimit` (для `rate_limit` в конфигах сайтов). В репозитории лежит только сайт samec; на staging-сервере в `/opt/edge/sites/` — сайты всех проектов.
+
+```bash
+cp -r infra/edge /opt/edge && cd /opt/edge && docker compose up -d --build
+```
+
+После правки `sites/`: `./reload.sh` (валидация + reload без разрыва соединений). Новый домен — новый файл в `sites/` и `./reload.sh`, сертификат выпустится автоматически.
+
+Если проект один на сервере, edge не нужен: уберите `CADDY_*_BIND` и `CADDY_SITE_SCHEME` из `.env`, и Caddy стека сам займёт 80/443.
+
+### Текущий staging
 
 Staging живёт на общем сервере `131.222.133.200` рядом с другими проектами:
 
 * каталог `/opt/samec-staging`, compose-проект `samec-staging`, секреты в `/opt/samec-staging/.env` (сгенерированы на сервере);
 * Caddy стека слушает только `127.0.0.1:8300` (`CADDY_HTTP_BIND`, `CADDY_SITE_SCHEME=http://`);
-* TLS делает общий nginx: `/etc/nginx/conf.d/samec-staging.conf`, сертификат certbot `samec-staging` (продлевается `certbot.timer`, после продления — reload nginx);
+* TLS делает общий edge-Caddy в `/opt/edge`: сайт `/opt/edge/sites/samec-staging.caddy`, сертификаты в томе `edge_data`;
 * адреса: https://131.222.133.200.sslip.io и https://admin.131.222.133.200.sslip.io.
 
 Пароль админа: `ssh root@131.222.133.200 "grep ^ADMIN_ /opt/samec-staging/.env"`.

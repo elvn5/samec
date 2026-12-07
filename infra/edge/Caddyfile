@@ -1,0 +1,24 @@
+{
+	order rate_limit before reverse_proxy
+}
+
+# Reverse proxy that also sends X-Real-IP (some apps read it). Caddy already sets
+# X-Forwarded-For/Proto/Host and handles WebSocket upgrades on its own.
+(rp) {
+	reverse_proxy {args[0]} {
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+(noindex) {
+	header X-Robots-Tag "noindex, nofollow"
+}
+
+(log) {
+	log {
+		output stdout
+		format json
+	}
+}
+
+import /etc/caddy/sites/*.caddy

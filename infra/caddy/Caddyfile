@@ -1,7 +1,7 @@
 {
 	email {$ACME_EMAIL:admin@localhost}
 	servers {
-		# Accept X-Forwarded-* from an outer proxy on the same host/network (e.g. a shared nginx).
+		# Accept X-Forwarded-* from an outer proxy on the same host/network (e.g. the shared edge Caddy).
 		trusted_proxies static private_ranges
 	}
 }

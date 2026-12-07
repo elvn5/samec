@@ -1,0 +1,26 @@
+# Shared edge proxy for every project on this host: TLS (Let's Encrypt) + routing by domain.
+# Sites: one file per project in sites/. After editing: ./reload.sh
+name: edge
+
+services:
+  caddy:
+    build: .
+    image: edge-caddy:local
+    restart: unless-stopped
+    # Host network: binds 80/443 (+443/udp for HTTP/3) directly and
+    # reaches upstreams published on 127.0.0.1.
+    network_mode: host
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./sites:/etc/caddy/sites:ro
+      - data:/data
+      - config:/config
+    logging:
+      driver: json-file
+      options:
+        max-size: "20m"
+        max-file: "5"
+
+volumes:
+  data:
+  config:
