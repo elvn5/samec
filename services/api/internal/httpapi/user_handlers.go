@@ -12,8 +12,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"samec/api/internal/auth"
-	"samec/api/internal/store"
+	"erkek/api/internal/auth"
+	"erkek/api/internal/store"
 )
 
 const telegramCodeTTL = 15 * time.Minute

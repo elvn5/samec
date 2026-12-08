@@ -54,7 +54,7 @@ func Load() (Config, error) {
 	cfg := Config{
 		Env:                 env("APP_ENV", "development"),
 		HTTPAddr:            env("HTTP_ADDR", ":8080"),
-		DatabaseURL:         env("DATABASE_URL", "postgres://samec:samec@localhost:5432/samec?sslmode=disable"),
+		DatabaseURL:         env("DATABASE_URL", "postgres://erkek:erkek@localhost:5432/erkek?sslmode=disable"),
 		PublicURL:           strings.TrimRight(env("PUBLIC_URL", "http://localhost:4200"), "/"),
 		JWTSecret:           env("JWT_SECRET", ""),
 		JWTTTL:              ttl,

@@ -12,7 +12,7 @@ import {
   untracked,
   viewChild,
 } from '@angular/core';
-import { FeedItem, FeedPage, Post, apiError } from '@samec/shared';
+import { FeedItem, FeedPage, Post, apiError } from '@erkek/shared';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { Observable, Subscription } from 'rxjs';
 import { dayLabel } from '../core/format';

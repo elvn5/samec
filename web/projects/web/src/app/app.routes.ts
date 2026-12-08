@@ -1,5 +1,5 @@
 import { Routes } from '@angular/router';
-import { authGuard, guestGuard } from '@samec/shared';
+import { authGuard, guestGuard } from '@erkek/shared';
 import { AuthLayout } from './layout/auth-layout';
 import { Shell } from './layout/shell';
 
@@ -14,28 +14,28 @@ export const routes: Routes = [
         path: 'login',
         loadComponent: () => import('./pages/auth').then((m) => m.LoginPage),
         canActivate: [guestGuard],
-        title: 'Sign in · Samec',
+        title: 'Sign in · Erkek',
       },
       {
         path: 'register',
         loadComponent: () => import('./pages/auth').then((m) => m.RegisterPage),
         canActivate: [guestGuard],
-        title: 'Create account · Samec',
+        title: 'Create account · Erkek',
       },
       {
         path: 'forgot-password',
         loadComponent: () => import('./pages/auth').then((m) => m.ForgotPasswordPage),
-        title: 'Forgot password · Samec',
+        title: 'Forgot password · Erkek',
       },
       {
         path: 'reset-password',
         loadComponent: () => import('./pages/auth').then((m) => m.ResetPasswordPage),
-        title: 'Reset password · Samec',
+        title: 'Reset password · Erkek',
       },
       {
         path: 'verify-email',
         loadComponent: () => import('./pages/auth').then((m) => m.VerifyEmailPage),
-        title: 'Verify email · Samec',
+        title: 'Verify email · Erkek',
       },
     ],
   },
@@ -46,26 +46,26 @@ export const routes: Routes = [
     component: Shell,
     canActivate: [authGuard],
     children: [
-      { path: 'home', loadComponent: () => import('./pages/home').then((m) => m.HomePage), title: 'Home · Samec' },
+      { path: 'home', loadComponent: () => import('./pages/home').then((m) => m.HomePage), title: 'Home · Erkek' },
       {
         path: 'explore',
         loadComponent: () => import('./pages/explore').then((m) => m.ExplorePage),
-        title: 'Explore · Samec',
+        title: 'Explore · Erkek',
       },
       {
         path: 'notifications',
         loadComponent: () => import('./pages/notifications').then((m) => m.NotificationsPage),
-        title: 'Notifications · Samec',
+        title: 'Notifications · Erkek',
       },
       {
         path: 'history',
         loadComponent: () => import('./pages/history').then((m) => m.HistoryPage),
-        title: 'History · Samec',
+        title: 'History · Erkek',
       },
       {
         path: 'settings',
         loadComponent: () => import('./pages/settings').then((m) => m.SettingsPage),
-        title: 'Settings · Samec',
+        title: 'Settings · Erkek',
         children: [
           { path: '', pathMatch: 'full', redirectTo: 'account' },
           { path: 'account', loadComponent: () => import('./pages/settings').then((m) => m.AccountSettings) },
@@ -104,7 +104,7 @@ export const routes: Routes = [
       {
         path: ':username/status/:id',
         loadComponent: () => import('./pages/post-detail').then((m) => m.PostDetailPage),
-        title: 'Post · Samec',
+        title: 'Post · Erkek',
       },
     ],
   },

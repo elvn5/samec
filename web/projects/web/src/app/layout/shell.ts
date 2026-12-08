@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, DestroyRef, computed, inject } from '@angular/core';
 import { toSignal } from '@angular/core/rxjs-interop';
 import { NavigationEnd, Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService } from '@samec/shared';
+import { AuthService } from '@erkek/shared';
 import { MenuItem } from 'primeng/api';
 import { Menu } from 'primeng/menu';
 import { Tooltip } from 'primeng/tooltip';
@@ -29,7 +29,7 @@ interface NavItem {
     <div class="shell" [class.shell-wide]="wide()">
       <header class="nav">
         <div class="nav-inner">
-          <a routerLink="/home" class="nav-logo" aria-label="Samec home">
+          <a routerLink="/home" class="nav-logo" aria-label="Erkek home">
             <svg viewBox="0 0 32 32" width="30" height="30" aria-hidden="true">
               <path
                 fill="currentColor"

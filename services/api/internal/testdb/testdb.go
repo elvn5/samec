@@ -2,7 +2,7 @@
 //
 // Server selection:
 //   - TEST_DATABASE_URL=postgres://...  use that server (CI uses a postgres service container);
-//   - SAMEC_EMBEDDED_PG=1               download and run an embedded PostgreSQL (no Docker needed);
+//   - ERKEK_EMBEDDED_PG=1               download and run an embedded PostgreSQL (no Docker needed);
 //   - otherwise integration tests are skipped.
 //
 // Every test gets its own freshly migrated database, dropped at the end.
@@ -25,7 +25,7 @@ import (
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/pgxpool"
 
-	"samec/api/internal/db"
+	"erkek/api/internal/db"
 )
 
 var serverURL string
@@ -48,10 +48,10 @@ func start() (string, func(), error) {
 	if u := os.Getenv("TEST_DATABASE_URL"); u != "" {
 		return u, func() {}, nil
 	}
-	if os.Getenv("SAMEC_EMBEDDED_PG") != "1" {
+	if os.Getenv("ERKEK_EMBEDDED_PG") != "1" {
 		return "", func() {}, nil
 	}
-	dir, err := os.MkdirTemp("", "samec-pg-*")
+	dir, err := os.MkdirTemp("", "erkek-pg-*")
 	if err != nil {
 		return "", nil, err
 	}
@@ -88,7 +88,7 @@ func freePort() (int, error) {
 func New(t testing.TB) *pgxpool.Pool {
 	t.Helper()
 	if serverURL == "" {
-		t.Skip("integration test: set TEST_DATABASE_URL or SAMEC_EMBEDDED_PG=1")
+		t.Skip("integration test: set TEST_DATABASE_URL or ERKEK_EMBEDDED_PG=1")
 	}
 	ctx := context.Background()
 

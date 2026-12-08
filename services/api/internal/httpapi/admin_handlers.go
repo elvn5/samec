@@ -7,8 +7,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"samec/api/internal/auth"
-	"samec/api/internal/store"
+	"erkek/api/internal/auth"
+	"erkek/api/internal/store"
 )
 
 func (s *Server) adminStats(c *gin.Context) {

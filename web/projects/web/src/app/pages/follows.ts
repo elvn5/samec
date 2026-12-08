@@ -12,7 +12,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Profile, SocialApi, UserSummary, apiError } from '@samec/shared';
+import { Profile, SocialApi, UserSummary, apiError } from '@erkek/shared';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { displayName } from '../core/format';
 import { PageHeader } from '../ui/page-header';

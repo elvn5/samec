@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	"samec/bot/internal/apiclient"
-	"samec/bot/internal/telegram"
+	"erkek/bot/internal/apiclient"
+	"erkek/bot/internal/telegram"
 )
 
 type Sender interface {

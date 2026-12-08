@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Samec</string>
+    <string name="app_name">Erkek</string>
     <string name="action_sign_in">Войти</string>
     <string name="action_sign_up">Создать аккаунт</string>
     <string name="action_save">Сохранить</string>
@@ -66,7 +66,7 @@
     <string name="profile_device_signed_out">Выход на устройстве выполнен</string>
     <string name="profile_others_signed_out">На других устройствах выполнен выход</string>
     <string name="profile_unknown_device">Неизвестное устройство</string>
-    <string name="profile_mobile_app">Приложение Samec</string>
+    <string name="profile_mobile_app">Приложение Erkek</string>
     <string name="profile_telegram">Telegram</string>
     <string name="profile_telegram_hint">Уведомления и информация об аккаунте в Telegram.</string>
     <string name="profile_telegram_link">Привязать Telegram</string>

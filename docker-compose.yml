@@ -1,6 +1,6 @@
 # Runtime stack for staging/production (images from the registry).
 # Local development: docker compose -f docker-compose.yml -f docker-compose.dev.yml up --build
-name: samec
+name: erkek
 
 x-logging: &logging
   driver: json-file
@@ -28,7 +28,7 @@ services:
       retries: 20
 
   api:
-    image: ${REGISTRY:-samec}/api:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-erkek}/api:${IMAGE_TAG:-local}
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -61,7 +61,7 @@ services:
       retries: 10
 
   bot:
-    image: ${REGISTRY:-samec}/bot:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-erkek}/bot:${IMAGE_TAG:-local}
     restart: unless-stopped
     logging: *logging
     depends_on:
@@ -75,17 +75,17 @@ services:
       PUBLIC_URL: https://${DOMAIN}
 
   web:
-    image: ${REGISTRY:-samec}/web:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-erkek}/web:${IMAGE_TAG:-local}
     restart: unless-stopped
     logging: *logging
 
   admin:
-    image: ${REGISTRY:-samec}/admin:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-erkek}/admin:${IMAGE_TAG:-local}
     restart: unless-stopped
     logging: *logging
 
   backup:
-    image: ${REGISTRY:-samec}/backup:${IMAGE_TAG:-local}
+    image: ${REGISTRY:-erkek}/backup:${IMAGE_TAG:-local}
     restart: unless-stopped
     logging: *logging
     depends_on:

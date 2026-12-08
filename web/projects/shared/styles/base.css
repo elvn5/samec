@@ -1,5 +1,5 @@
 /*
- * Samec design tokens: one palette for the site and the admin panel.
+ * Erkek design tokens: one palette for the site and the admin panel.
  * Three display themes (html[data-theme]): light, dim, dark ("lights out"),
  * and six accent colours (html[data-accent]). ThemeService sets both attributes;
  * PrimeNG components read the same variables through the preset in theme.ts.

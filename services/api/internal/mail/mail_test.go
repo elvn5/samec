@@ -12,7 +12,7 @@ import (
 )
 
 func TestBuildMultipartMessage(t *testing.T) {
-	from := &mail.Address{Name: "Samec", Address: "noreply@example.com"}
+	from := &mail.Address{Name: "Erkek", Address: "noreply@example.com"}
 	to := &mail.Address{Address: "user@example.com"}
 	raw, err := Build(from, to, VerifyEmail("user@example.com", "https://example.com/verify?token=abc"), time.Now())
 	if err != nil {

@@ -18,7 +18,7 @@ import { RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
       </div>
       <div class="auth-side">
         <h1 class="auth-title">Say it short.<br />Say it here.</h1>
-        <h2 class="auth-sub">Join Samec.</h2>
+        <h2 class="auth-sub">Join Erkek.</h2>
         <nav class="auth-tabs">
           <a routerLink="/login" routerLinkActive="active">Sign in</a>
           <a routerLink="/register" routerLinkActive="active">Create account</a>

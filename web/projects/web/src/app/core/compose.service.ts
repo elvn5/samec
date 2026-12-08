@@ -1,5 +1,5 @@
 import { Injectable, signal } from '@angular/core';
-import { Post } from '@samec/shared';
+import { Post } from '@erkek/shared';
 import { Subject } from 'rxjs';
 
 /** Opens the "new post" / "reply" dialog from anywhere and announces published posts. */

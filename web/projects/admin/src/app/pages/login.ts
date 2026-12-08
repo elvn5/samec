@@ -1,7 +1,7 @@
 import { Component, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router } from '@angular/router';
-import { AuthService, apiError } from '@samec/shared';
+import { AuthService, apiError } from '@erkek/shared';
 
 @Component({
   selector: 'adm-login',

@@ -1,12 +1,12 @@
 import { ChangeDetectionStrategy, Component, computed, inject, signal, viewChild } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
-import { HomeTab, SocialApi } from '@samec/shared';
+import { HomeTab, SocialApi } from '@erkek/shared';
 import { ComposeService } from '../core/compose.service';
 import { Composer } from '../ui/composer';
 import { FeedList, FeedLoader } from '../ui/feed-list';
 import { PageHeader } from '../ui/page-header';
 
-const TAB_KEY = 'samec.homeTab';
+const TAB_KEY = 'erkek.homeTab';
 
 @Component({
   selector: 'app-home',

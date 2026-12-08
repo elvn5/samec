@@ -2,7 +2,7 @@ import { HttpClient, provideHttpClient, withInterceptors } from '@angular/common
 import { HttpTestingController, provideHttpClientTesting } from '@angular/common/http/testing';
 import { TestBed } from '@angular/core/testing';
 import { provideRouter } from '@angular/router';
-import { AuthResponse, AuthService, authInterceptor } from '@samec/shared';
+import { AuthResponse, AuthService, authInterceptor } from '@erkek/shared';
 import { describeUserAgent } from './core/user-agent';
 import { relativeTime, segments } from './core/format';
 import { AuthLayout } from './layout/auth-layout';
@@ -74,7 +74,7 @@ describe('web app', () => {
     login();
     expect(auth.isLoggedIn()).toBe(true);
     expect(auth.user()?.name).toBe('Alice');
-    expect(localStorage.getItem('samec.auth')).toContain('refresh-1');
+    expect(localStorage.getItem('erkek.auth')).toContain('refresh-1');
 
     http.get('/api/v1/me').subscribe();
     const req = ctrl.expectOne('/api/v1/me');
@@ -102,7 +102,7 @@ describe('web app', () => {
       retry.flush({ ok: url });
     }
     expect(results).toHaveLength(2);
-    expect(localStorage.getItem('samec.auth')).toContain('refresh-2');
+    expect(localStorage.getItem('erkek.auth')).toContain('refresh-2');
   });
 
   it('refreshes an expired access token before sending', async () => {
@@ -124,7 +124,7 @@ describe('web app', () => {
     await tick();
     expect(failed).toBe(true);
     expect(auth.isLoggedIn()).toBe(false);
-    expect(localStorage.getItem('samec.auth')).toBeNull();
+    expect(localStorage.getItem('erkek.auth')).toBeNull();
   });
 
   it('revokes the session on logout', () => {
@@ -137,11 +137,11 @@ describe('web app', () => {
   });
 
   it('splits post text into mentions, hashtags and links', () => {
-    expect(segments('hi @bob, see #Samec https://example.com/x.')).toEqual([
+    expect(segments('hi @bob, see #Erkek https://example.com/x.')).toEqual([
       { kind: 'text', text: 'hi ' },
       { kind: 'mention', text: '@bob', username: 'bob' },
       { kind: 'text', text: ', see ' },
-      { kind: 'tag', text: '#Samec' },
+      { kind: 'tag', text: '#Erkek' },
       { kind: 'text', text: ' ' },
       { kind: 'url', text: 'example.com/x', href: 'https://example.com/x' },
       { kind: 'text', text: '.' },
@@ -164,10 +164,10 @@ describe('web app', () => {
     expect(describeUserAgent('Mozilla/5.0 (iPhone; CPU iPhone OS 18_0) AppleWebKit Version/18.0 Safari/604.1')).toBe(
       'Safari on iOS',
     );
-    expect(describeUserAgent('samec-mobile/1.2.0 (Android 15; Google Pixel 7)')).toBe(
-      'Samec app · Google Pixel 7, Android 15',
+    expect(describeUserAgent('erkek-mobile/1.2.0 (Android 15; Google Pixel 7)')).toBe(
+      'Erkek app · Google Pixel 7, Android 15',
     );
-    expect(describeUserAgent('samec-mobile/1.0')).toBe('Samec app');
+    expect(describeUserAgent('erkek-mobile/1.0')).toBe('Erkek app');
     expect(describeUserAgent('')).toBe('Unknown device');
   });
 });

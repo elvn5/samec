@@ -2,7 +2,7 @@ import { ChangeDetectionStrategy, Component, computed, inject, signal } from '@a
 import { toSignal } from '@angular/core/rxjs-interop';
 import { FormsModule } from '@angular/forms';
 import { NavigationEnd, Router, RouterLink } from '@angular/router';
-import { SocialApi, Trend, UserSummary } from '@samec/shared';
+import { SocialApi, Trend, UserSummary } from '@erkek/shared';
 import { filter, map } from 'rxjs';
 import { compactNumber } from '../core/format';
 import { UserCell } from '../ui/user-cell';
@@ -41,7 +41,7 @@ import { UserCell } from '../ui/user-cell';
           <a class="rail-more" routerLink="/explore" [queryParams]="{ tab: 'people' }">Show more</a>
         </section>
       }
-      <footer class="rail-footer muted">© {{ year }} Samec</footer>
+      <footer class="rail-footer muted">© {{ year }} Erkek</footer>
     </div>
   `,
 })

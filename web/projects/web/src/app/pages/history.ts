@@ -1,5 +1,5 @@
 import { ChangeDetectionStrategy, Component, inject, viewChild } from '@angular/core';
-import { FeedItem, SocialApi, apiError } from '@samec/shared';
+import { FeedItem, SocialApi, apiError } from '@erkek/shared';
 import { ConfirmationService, MessageService } from 'primeng/api';
 import { FeedList, FeedLoader } from '../ui/feed-list';
 import { PageHeader } from '../ui/page-header';

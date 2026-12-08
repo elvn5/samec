@@ -10,8 +10,8 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"samec/api/internal/auth"
-	"samec/api/internal/config"
+	"erkek/api/internal/auth"
+	"erkek/api/internal/config"
 )
 
 func testServer() *gin.Engine {

@@ -5,7 +5,7 @@ import (
 	"net/url"
 	"testing"
 
-	"samec/api/internal/store"
+	"erkek/api/internal/store"
 )
 
 func (h *apiHarness) register(email, username string) authResponse {
@@ -40,7 +40,7 @@ func TestSocialFlow(t *testing.T) {
 
 	// Posts and validation.
 	var post store.Post
-	h.call("POST", "/api/v1/posts", alice.AccessToken, map[string]any{"body": "Hello #Samec world, @bob"}, http.StatusCreated, &post)
+	h.call("POST", "/api/v1/posts", alice.AccessToken, map[string]any{"body": "Hello #Erkek world, @bob"}, http.StatusCreated, &post)
 	h.call("POST", "/api/v1/posts", alice.AccessToken, map[string]any{"body": "   "}, http.StatusBadRequest, nil)
 	long := make([]rune, 281)
 	for i := range long {
@@ -173,7 +173,7 @@ func TestSocialFlow(t *testing.T) {
 	// Explore.
 	var trends []store.Trend
 	h.call("GET", "/api/v1/explore/trends", alice.AccessToken, nil, http.StatusOK, &trends)
-	if len(trends) != 1 || trends[0].Tag != "#samec" {
+	if len(trends) != 1 || trends[0].Tag != "#erkek" {
 		t.Fatalf("trends: %+v", trends)
 	}
 	var users []store.UserSummary

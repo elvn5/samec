@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, inject, input, linkedSignal } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService, SocialApi, UserSummary, apiError } from '@samec/shared';
+import { AuthService, SocialApi, UserSummary, apiError } from '@erkek/shared';
 import { MessageService } from 'primeng/api';
 import { displayName } from '../core/format';
 import { Avatar } from './avatar';

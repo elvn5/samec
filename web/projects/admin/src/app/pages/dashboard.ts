@@ -1,6 +1,6 @@
 import { Component, inject, signal } from '@angular/core';
 import { RouterLink } from '@angular/router';
-import { Stats } from '@samec/shared';
+import { Stats } from '@erkek/shared';
 import { AdminApi } from '../admin-api';
 
 @Component({

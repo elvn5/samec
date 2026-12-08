@@ -13,9 +13,9 @@ import (
 	"syscall"
 	"time"
 
-	"samec/bot/internal/apiclient"
-	"samec/bot/internal/bot"
-	"samec/bot/internal/telegram"
+	"erkek/bot/internal/apiclient"
+	"erkek/bot/internal/bot"
+	"erkek/bot/internal/telegram"
 )
 
 func main() {

@@ -38,4 +38,4 @@ formatters:
     - goimports
   settings:
     goimports:
-      local-prefixes: [samec]
+      local-prefixes: [erkek]

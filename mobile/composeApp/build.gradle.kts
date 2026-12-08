@@ -11,7 +11,7 @@ plugins {
 // ---- API URLs -------------------------------------------------------------------------------
 // Android: one product flavor per backend (see android.productFlavors below).
 // iOS: a single URL generated into iosMain (-Papi.baseUrl=...), empty = local dev API.
-val stagingApiUrl: String = providers.gradleProperty("api.stagingUrl").getOrElse("https://131.222.133.200.sslip.io")
+val stagingApiUrl: String = providers.gradleProperty("api.stagingUrl").getOrElse("https://staging.erkek.io")
 val productionApiUrl: String = providers.gradleProperty("api.productionUrl").getOrElse("")
 val iosApiBaseUrl: String = providers.gradleProperty("api.baseUrl").getOrElse("")
 
@@ -21,11 +21,11 @@ val generateIosBuildConfig by tasks.registering {
     inputs.property("apiBaseUrl", url)
     outputs.dir(outputDir)
     doLast {
-        val file = outputDir.get().file("com/samec/app/AppBuildConfig.kt").asFile
+        val file = outputDir.get().file("com/erkek/app/AppBuildConfig.kt").asFile
         file.parentFile.mkdirs()
         file.writeText(
             """
-            |package com.samec.app
+            |package com.erkek.app
             |
             |internal object AppBuildConfig {
             |    const val API_BASE_URL: String = "$url"
@@ -90,16 +90,16 @@ kotlin {
 
 compose.resources {
     publicResClass = false
-    packageOfResClass = "com.samec.app.resources"
+    packageOfResClass = "com.erkek.app.resources"
     generateResClass = always
 }
 
 android {
-    namespace = "com.samec.app"
+    namespace = "com.erkek.app"
     compileSdk = libs.versions.android.compileSdk.get().toInt()
 
     defaultConfig {
-        applicationId = "com.samec.app"
+        applicationId = "com.erkek.app"
         minSdk = libs.versions.android.minSdk.get().toInt()
         targetSdk = libs.versions.android.targetSdk.get().toInt()
         versionCode = providers.gradleProperty("versionCode").getOrElse("1").toInt()
@@ -119,19 +119,19 @@ android {
             applicationIdSuffix = ".local"
             versionNameSuffix = "-local"
             buildConfigField("String", "API_BASE_URL", "\"http://10.0.2.2:8080\"")
-            resValue("string", "app_name", "Samec Local")
+            resValue("string", "app_name", "Erkek Local")
         }
         create("staging") {
             dimension = "backend"
             applicationIdSuffix = ".staging"
             versionNameSuffix = "-staging"
             buildConfigField("String", "API_BASE_URL", "\"$stagingApiUrl\"")
-            resValue("string", "app_name", "Samec Staging")
+            resValue("string", "app_name", "Erkek Staging")
         }
         create("production") {
             dimension = "backend"
             buildConfigField("String", "API_BASE_URL", "\"$productionApiUrl\"")
-            resValue("string", "app_name", "Samec")
+            resValue("string", "app_name", "Erkek")
         }
     }
 

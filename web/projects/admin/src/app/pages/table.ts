@@ -1,5 +1,5 @@
 import { Component, ElementRef, computed, effect, inject, input, signal, untracked, viewChild } from '@angular/core';
-import { AdminColumn, AdminTable, Row, apiError } from '@samec/shared';
+import { AdminColumn, AdminTable, Row, apiError } from '@erkek/shared';
 import { AdminApi, InputKind, formatCell, inputKind, toApiValue } from '../admin-api';
 
 interface Editing {

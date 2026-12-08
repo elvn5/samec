@@ -1,7 +1,7 @@
 import { HttpClient, HttpParams } from '@angular/common/http';
 import { Injectable, inject, signal } from '@angular/core';
 import { Observable, tap } from 'rxjs';
-import { API_BASE, AdminColumn, AdminTable, Row, RowsPage, Stats } from '@samec/shared';
+import { API_BASE, AdminColumn, AdminTable, Row, RowsPage, Stats } from '@erkek/shared';
 
 export interface RowsQuery {
   page: number;

@@ -1,7 +1,7 @@
 # XcodeGen spec: `brew install xcodegen && cd mobile/iosApp && xcodegen` → iosApp.xcodeproj
 name: iosApp
 options:
-  bundleIdPrefix: com.samec
+  bundleIdPrefix: com.erkek
   deploymentTarget:
     iOS: "16.0"
 settings:
@@ -18,7 +18,7 @@ targets:
     info:
       path: iosApp/Info.plist
       properties:
-        CFBundleDisplayName: Samec
+        CFBundleDisplayName: Erkek
         UILaunchScreen: {}
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         CADisableMinimumFrameDurationOnPhone: true
@@ -26,7 +26,7 @@ targets:
           NSAllowsLocalNetworking: true   # http://localhost for local dev only
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.samec.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.erkek.app
         FRAMEWORK_SEARCH_PATHS: "$(SRCROOT)/../composeApp/build/xcode-frameworks/$(CONFIGURATION)/$(SDK_NAME)"
         OTHER_LDFLAGS: ["$(inherited)", "-framework", "ComposeApp"]
     preBuildScripts:

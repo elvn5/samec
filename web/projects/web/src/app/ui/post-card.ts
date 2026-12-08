@@ -1,6 +1,6 @@
 import { ChangeDetectionStrategy, Component, computed, inject, input, linkedSignal, output } from '@angular/core';
 import { Router, RouterLink } from '@angular/router';
-import { AuthService, Post, SocialApi, UserRef, apiError } from '@samec/shared';
+import { AuthService, Post, SocialApi, UserRef, apiError } from '@erkek/shared';
 import { ConfirmationService, MenuItem, MessageService } from 'primeng/api';
 import { Menu } from 'primeng/menu';
 import { Tooltip } from 'primeng/tooltip';

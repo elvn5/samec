@@ -60,7 +60,7 @@ type TokenManager struct {
 }
 
 func NewTokenManager(secret string, ttl time.Duration) *TokenManager {
-	return &TokenManager{secret: []byte(secret), ttl: ttl, issuer: "samec-api", now: time.Now}
+	return &TokenManager{secret: []byte(secret), ttl: ttl, issuer: "erkek-api", now: time.Now}
 }
 
 func (m *TokenManager) TTL() time.Duration { return m.ttl }

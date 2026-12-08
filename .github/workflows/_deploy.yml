@@ -3,7 +3,7 @@ name: Deploy
 # Reusable: copies the stack definition to the server and rolls it to the given image tag.
 # Per GitHub Environment configure:
 #   secrets: SSH_PRIVATE_KEY, SSH_KNOWN_HOSTS (output of `ssh-keyscan <host>`)
-#   vars:    SSH_HOST, SSH_USER, DEPLOY_PATH (e.g. /opt/samec), APP_URL (e.g. https://staging.example.com)
+#   vars:    SSH_HOST, SSH_USER, DEPLOY_PATH (e.g. /opt/erkek), APP_URL (e.g. https://staging.example.com)
 on:
   workflow_call:
     inputs:

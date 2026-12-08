@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Samec</string>
+    <string name="app_name">Erkek</string>
     <string name="action_sign_in">Sign in</string>
     <string name="action_sign_up">Create account</string>
     <string name="action_save">Save</string>
@@ -66,7 +66,7 @@
     <string name="profile_device_signed_out">Device signed out</string>
     <string name="profile_others_signed_out">Other devices are signed out</string>
     <string name="profile_unknown_device">Unknown device</string>
-    <string name="profile_mobile_app">Samec app</string>
+    <string name="profile_mobile_app">Erkek app</string>
     <string name="profile_telegram">Telegram</string>
     <string name="profile_telegram_hint">Get notifications and account info in Telegram.</string>
     <string name="profile_telegram_link">Link Telegram</string>

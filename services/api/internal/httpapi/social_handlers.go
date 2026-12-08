@@ -7,7 +7,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"samec/api/internal/store"
+	"erkek/api/internal/store"
 )
 
 // page reads ?cursor and ?limit (1..50, default 20).

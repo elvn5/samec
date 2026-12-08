@@ -11,13 +11,13 @@ import (
 	"syscall"
 	"time"
 
-	"samec/api/internal/auth"
-	"samec/api/internal/config"
-	"samec/api/internal/db"
-	"samec/api/internal/httpapi"
-	"samec/api/internal/mail"
-	"samec/api/internal/notify"
-	"samec/api/internal/store"
+	"erkek/api/internal/auth"
+	"erkek/api/internal/config"
+	"erkek/api/internal/db"
+	"erkek/api/internal/httpapi"
+	"erkek/api/internal/mail"
+	"erkek/api/internal/notify"
+	"erkek/api/internal/store"
 )
 
 var version = "dev"

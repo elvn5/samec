@@ -1,4 +1,4 @@
-# Samec
+# Erkek
 
 Монорепозиторий с микросервисной архитектурой: Go API, Telegram-бот на Go, сайт и админ-панель на Angular, мобильное приложение на Kotlin Multiplatform (Android + iOS), Caddy как edge-proxy, автоматические бэкапы PostgreSQL, CI/CD на GitHub Actions.
 
@@ -81,9 +81,9 @@ cd mobile && ./gradlew :composeApp:testDebugUnitTest
 
 | Flavor | applicationId | API |
 |---|---|---|
-| `local` | `com.samec.app.local` | `http://10.0.2.2:8080` — API на этой машине, видимый из эмулятора |
-| `staging` | `com.samec.app.staging` | `https://131.222.133.200.sslip.io` (`-Papi.stagingUrl=...`) |
-| `production` | `com.samec.app` | обязателен `-Papi.productionUrl=https://...` |
+| `local` | `com.erkek.app.local` | `http://10.0.2.2:8080` — API на этой машине, видимый из эмулятора |
+| `staging` | `com.erkek.app.staging` | `https://staging.erkek.io` (`-Papi.stagingUrl=...`) |
+| `production` | `com.erkek.app` | обязателен `-Papi.productionUrl=https://...` |
 
 ```bash
 cd mobile
@@ -134,7 +134,7 @@ Access-токен (JWT, `JWT_TTL`, по умолчанию 15 минут) при
 | Go-линтер (конфиг `.golangci.yml`) | `golangci-lint run --config ../../.golangci.yml ./...` | job golangci-lint |
 | ESLint / Prettier | `npm run lint`, `npm run format` | job Web |
 
-Интеграционные тесты API работают с настоящим Postgres: `TEST_DATABASE_URL=postgres://... go test ./...` (на каждый тест создаётся отдельная БД с миграциями) или без своего сервера — `SAMEC_EMBEDDED_PG=1 go test ./...` (скачает встроенный Postgres). Без этих переменных интеграционные тесты пропускаются.
+Интеграционные тесты API работают с настоящим Postgres: `TEST_DATABASE_URL=postgres://... go test ./...` (на каждый тест создаётся отдельная БД с миграциями) или без своего сервера — `ERKEK_EMBEDDED_PG=1 go test ./...` (скачает встроенный Postgres). Без этих переменных интеграционные тесты пропускаются.
 
 Доступ к БД — ORM [Bun](https://bun.uptrace.dev) поверх общего пула pgx: модели таблиц в `internal/store/models.go`, запросы в `internal/store/*.go`. Схемой владеют SQL-миграции, Bun таблицы не создаёт.
 
@@ -143,7 +143,7 @@ Access-токен (JWT, `JWT_TTL`, по умолчанию 15 минут) при
 ## Настройка серверов (staging и production)
 
 1. Сервер с Docker Engine + compose plugin, открыты порты 80/443 (TCP) и 443/UDP. DNS: `DOMAIN` и `ADMIN_DOMAIN` → IP сервера.
-2. Пользователь для деплоя в группе `docker`, каталог (например `/opt/samec`), в нём `.env` по образцу `.env.example` с боевыми секретами (`APP_ENV=staging|production`).
+2. Пользователь для деплоя в группе `docker`, каталог (например `/opt/erkek`), в нём `.env` по образцу `.env.example` с боевыми секретами (`APP_ENV=staging|production`).
 3. Resend: подтвердите домен отправителя, создайте API key → `SMTP_PASSWORD`; `SMTP_HOST=smtp.resend.com`, `SMTP_PORT=465`, `SMTP_USER=resend`.
 4. Telegram: создайте бота у @BotFather → `TELEGRAM_BOT_TOKEN`, `TELEGRAM_BOT_USERNAME`. Для staging и production нужны **разные** боты (long polling допускает одного потребителя на токен).
 5. В GitHub → Settings → Environments создайте `staging` и `production`:
@@ -153,15 +153,15 @@ Access-токен (JWT, `JWT_TTL`, по умолчанию 15 минут) при
 | secret | `SSH_PRIVATE_KEY` | приватный ключ деплой-пользователя |
 | secret | `SSH_KNOWN_HOSTS` | вывод `ssh-keyscan <host>` |
 | var | `SSH_HOST`, `SSH_USER` | адрес сервера и пользователь |
-| var | `DEPLOY_PATH` | например `/opt/samec` |
+| var | `DEPLOY_PATH` | например `/opt/erkek` |
 | var | `APP_URL` | `https://staging.example.com` / `https://example.com` (smoke test и URL API для APK) |
 | secret (prod, опц.) | `ANDROID_KEYSTORE_BASE64`, `ANDROID_KEYSTORE_PASSWORD`, `ANDROID_KEY_ALIAS`, `ANDROID_KEY_PASSWORD` | подпись release APK |
 
 ### Общий сервер: edge-Caddy
 
-Если на сервере живёт несколько проектов, порты 80/443 держит один общий Caddy из `infra/edge` (отдельный compose-проект, `network_mode: host`), а стек samec слушает только `127.0.0.1:8300` с `CADDY_SITE_SCHEME=http://`. Каждый проект — один файл в `sites/*.caddy`; сертификаты Let's Encrypt Caddy выпускает и продлевает сам.
+Если на сервере живёт несколько проектов, порты 80/443 держит один общий Caddy из `infra/edge` (отдельный compose-проект, `network_mode: host`), а стек erkek слушает только `127.0.0.1:8300` с `CADDY_SITE_SCHEME=http://`. Каждый проект — один файл в `sites/*.caddy`; сертификаты Let's Encrypt Caddy выпускает и продлевает сам.
 
-Образ собирается с плагином `caddy-ratelimit` (для `rate_limit` в конфигах сайтов). В репозитории лежит только сайт samec; на staging-сервере в `/opt/edge/sites/` — сайты всех проектов.
+Образ собирается с плагином `caddy-ratelimit` (для `rate_limit` в конфигах сайтов). В репозитории лежит только сайт erkek; на staging-сервере в `/opt/edge/sites/` — сайты всех проектов.
 
 ```bash
 cp -r infra/edge /opt/edge && cd /opt/edge && docker compose up -d --build
@@ -173,12 +173,12 @@ cp -r infra/edge /opt/edge && cd /opt/edge && docker compose up -d --build
 
 ### Текущий staging
 
-Staging живёт на общем сервере `131.222.133.200` рядом с другими проектами:
+Staging живёт на общем сервере `131.222.133.200` рядом с другими проектами (каталог и compose-проект там пока со старым именем `samec`):
 
 * каталог `/opt/samec-staging`, compose-проект `samec-staging`, секреты в `/opt/samec-staging/.env` (сгенерированы на сервере);
 * Caddy стека слушает только `127.0.0.1:8300` (`CADDY_HTTP_BIND`, `CADDY_SITE_SCHEME=http://`);
 * TLS делает общий edge-Caddy в `/opt/edge`: сайт `/opt/edge/sites/samec-staging.caddy`, сертификаты в томе `edge_data`;
-* адреса: https://131.222.133.200.sslip.io и https://admin.131.222.133.200.sslip.io.
+* адреса: https://staging.erkek.io и https://admin.staging.erkek.io (DNS — A-записи `staging` и `admin.staging` в Namecheap; старые адреса `*.131.222.133.200.sslip.io` ещё работают: сайт проксируется, админка редиректит);
 
 Пароль админа: `ssh root@131.222.133.200 "grep ^ADMIN_ /opt/samec-staging/.env"`.
 
@@ -193,6 +193,6 @@ Staging живёт на общем сервере `131.222.133.200` рядом �
 * Вручную: `docker compose exec backup backup.sh`
 * Список: `docker compose exec backup restore.sh --list`
 * Восстановление (перед ним автоматически делается страховочный бэкап):
-  `docker compose exec backup restore.sh /backups/samec_20260101T030000Z.dump`, затем `docker compose restart api`.
+  `docker compose exec backup restore.sh /backups/erkek_20260101T030000Z.dump`, затем `docker compose restart api`.
 
 Проверяйте восстановление на staging хотя бы раз в месяц.

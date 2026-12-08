@@ -15,7 +15,7 @@
     "moduleResolution": "bundler",
     "baseUrl": ".",
     "paths": {
-      "@samec/shared": ["projects/shared/src/public-api.ts"]
+      "@erkek/shared": ["projects/shared/src/public-api.ts"]
     }
   },
   "angularCompilerOptions": {

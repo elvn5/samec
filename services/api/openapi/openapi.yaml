@@ -1,6 +1,6 @@
 openapi: 3.1.0
 info:
-  title: Samec API
+  title: Erkek API
   version: 1.0.0
   description: |
     Public REST API (`/api/v1`) used by the web app, the admin panel and the mobile apps,

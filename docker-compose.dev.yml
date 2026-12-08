@@ -19,7 +19,7 @@ services:
       SMTP_TLS: none
       SMTP_USER: ""
       SMTP_PASSWORD: ""
-      SMTP_FROM: Samec Dev <dev@samec.local>
+      SMTP_FROM: Erkek Dev <dev@erkek.local>
 
   bot:
     build: ./services/bot

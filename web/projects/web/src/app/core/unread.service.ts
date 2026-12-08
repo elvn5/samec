@@ -1,5 +1,5 @@
 import { DestroyRef, Injectable, inject, signal } from '@angular/core';
-import { SocialApi } from '@samec/shared';
+import { SocialApi } from '@erkek/shared';
 
 const POLL_MS = 60_000;
 

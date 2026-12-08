@@ -11,7 +11,7 @@ import {
   viewChild,
 } from '@angular/core';
 import { FormsModule } from '@angular/forms';
-import { AuthService, Post, SocialApi, apiError } from '@samec/shared';
+import { AuthService, Post, SocialApi, apiError } from '@erkek/shared';
 import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { ComposeService } from '../core/compose.service';

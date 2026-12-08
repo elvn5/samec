@@ -97,8 +97,8 @@ jobs:
             -PversionName="${tag#v}" \
             -PversionCode="${{ github.run_number }}"
           mkdir -p "$RUNNER_TEMP/android"
-          cp composeApp/build/outputs/apk/production/release/*.apk "$RUNNER_TEMP/android/samec-${tag}.apk"
-          cp composeApp/build/outputs/bundle/productionRelease/*.aab "$RUNNER_TEMP/android/samec-${tag}.aab"
+          cp composeApp/build/outputs/apk/production/release/*.apk "$RUNNER_TEMP/android/erkek-${tag}.apk"
+          cp composeApp/build/outputs/bundle/productionRelease/*.aab "$RUNNER_TEMP/android/erkek-${tag}.aab"
       - uses: actions/upload-artifact@v4
         with:
           name: android-release

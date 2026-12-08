@@ -9,7 +9,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
-	"samec/api/openapi"
+	"erkek/api/openapi"
 )
 
 var ginParam = regexp.MustCompile(`:([A-Za-z0-9_]+)`)

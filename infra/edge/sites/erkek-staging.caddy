@@ -1,0 +1,28 @@
+# erkek staging: stack Caddy on 127.0.0.1:8300 (CADDY_SITE_SCHEME=http://) routes by Host.
+staging.erkek.io, admin.staging.erkek.io {
+	import log
+	import noindex
+	request_body {
+		max_size 2MB
+	}
+	import rp 127.0.0.1:8300
+}
+
+# Old sslip.io addresses: still served (staging APKs built before the move call the API here),
+# with Host rewritten to the new names the stack Caddy knows.
+131.222.133.200.sslip.io {
+	import log
+	import noindex
+	request_body {
+		max_size 2MB
+	}
+	reverse_proxy 127.0.0.1:8300 {
+		header_up Host staging.erkek.io
+		header_up X-Real-IP {remote_host}
+	}
+}
+
+admin.131.222.133.200.sslip.io {
+	import log
+	redir https://admin.staging.erkek.io{uri} 308
+}

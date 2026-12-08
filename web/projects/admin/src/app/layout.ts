@@ -1,6 +1,6 @@
 import { Component, inject } from '@angular/core';
 import { Router, RouterLink, RouterLinkActive, RouterOutlet } from '@angular/router';
-import { AuthService } from '@samec/shared';
+import { AuthService } from '@erkek/shared';
 import { AdminApi } from './admin-api';
 
 @Component({
@@ -9,7 +9,7 @@ import { AdminApi } from './admin-api';
   template: `
     <div class="shell">
       <nav class="sidebar">
-        <div class="brand">Samec Admin</div>
+        <div class="brand">Erkek Admin</div>
         <a routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Dashboard</a>
         <h4>Tables</h4>
         @for (t of api.tables(); track t.name) {

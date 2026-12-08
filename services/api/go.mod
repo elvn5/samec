@@ -1,4 +1,4 @@
-module samec/api
+module erkek/api
 
 go 1.25
 

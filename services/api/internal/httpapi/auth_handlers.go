@@ -10,9 +10,9 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"samec/api/internal/auth"
-	mailer "samec/api/internal/mail"
-	"samec/api/internal/store"
+	"erkek/api/internal/auth"
+	mailer "erkek/api/internal/mail"
+	"erkek/api/internal/store"
 )
 
 const (

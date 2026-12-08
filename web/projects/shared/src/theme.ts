@@ -104,7 +104,7 @@ const scheme = {
   },
 };
 
-export const SamecPreset = definePreset(Aura, {
+export const ErkekPreset = definePreset(Aura, {
   primitive: { borderRadius: { none: '0', xs: '2px', sm: '4px', md: '4px', lg: '8px', xl: '16px' } },
   semantic: {
     primary: {
@@ -132,12 +132,12 @@ export const SamecPreset = definePreset(Aura, {
   },
 });
 
-/** Root providers for PrimeNG with the Samec preset; base.css declares `@layer base, primeng`. */
-export function provideSamecTheme(): EnvironmentProviders {
+/** Root providers for PrimeNG with the Erkek preset; base.css declares `@layer base, primeng`. */
+export function provideErkekTheme(): EnvironmentProviders {
   return providePrimeNG({
     ripple: false,
     theme: {
-      preset: SamecPreset,
+      preset: ErkekPreset,
       options: { darkModeSelector: '.x-dark', cssLayer: { name: 'primeng', order: 'base, primeng' } },
     },
   });
@@ -155,7 +155,7 @@ export const ACCENTS: { id: AccentColor; color: string }[] = [
   { id: 'green', color: '#00ba7c' },
 ];
 
-const STORAGE_KEY = 'samec.display';
+const STORAGE_KEY = 'erkek.display';
 
 /** The display settings (theme + accent), saved per browser and applied to <html>. */
 @Injectable({ providedIn: 'root' })

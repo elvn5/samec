@@ -2,7 +2,7 @@ import { HttpClient } from '@angular/common/http';
 import { Component, OnInit, inject, input, signal } from '@angular/core';
 import { FormBuilder, ReactiveFormsModule, Validators } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { API_BASE, AuthService, apiError } from '@samec/shared';
+import { API_BASE, AuthService, apiError } from '@erkek/shared';
 
 @Component({
   selector: 'app-login',

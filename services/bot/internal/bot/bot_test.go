@@ -8,17 +8,17 @@ import (
 	"testing"
 	"time"
 
-	"samec/bot/internal/apiclient"
-	"samec/bot/internal/telegram"
+	"erkek/bot/internal/apiclient"
+	"erkek/bot/internal/telegram"
 )
 
 func TestParseCommand(t *testing.T) {
 	cases := []struct{ in, cmd, arg string }{
 		{"/start", "start", ""},
 		{"/start abc123", "start", "abc123"},
-		{"/START@samec_bot  abc ", "start", "abc"},
+		{"/START@erkek_bot  abc ", "start", "abc"},
 		{"hello", "", "hello"},
-		{"/me@samec_bot", "me", ""},
+		{"/me@erkek_bot", "me", ""},
 	}
 	for _, c := range cases {
 		cmd, arg := ParseCommand(c.in)

@@ -1,7 +1,7 @@
 import { ChangeDetectionStrategy, Component, computed, effect, inject, input, signal } from '@angular/core';
 import { FormsModule } from '@angular/forms';
 import { Router, RouterLink } from '@angular/router';
-import { SocialApi, Trend, UserSummary, apiError } from '@samec/shared';
+import { SocialApi, Trend, UserSummary, apiError } from '@erkek/shared';
 import { ProgressSpinner } from 'primeng/progressspinner';
 import { compactNumber } from '../core/format';
 import { FeedList, FeedLoader } from '../ui/feed-list';

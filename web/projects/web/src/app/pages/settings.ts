@@ -13,7 +13,7 @@ import {
   TelegramLink,
   ThemeService,
   apiError,
-} from '@samec/shared';
+} from '@erkek/shared';
 import { MessageService } from 'primeng/api';
 import { Button } from 'primeng/button';
 import { InputText } from 'primeng/inputtext';
@@ -275,7 +275,7 @@ export class DevicesSettings {
   protected device = describeUserAgent;
 
   protected isMobile(ua: string): boolean {
-    return /Android|iPhone|iPad|samec-mobile/i.test(ua);
+    return /Android|iPhone|iPad|erkek-mobile/i.test(ua);
   }
 
   protected revoke(s: Session): void {
@@ -352,14 +352,14 @@ export class TelegramSettings {
     <app-page-header title="Display" />
     <div class="settings-body stack">
       <p class="muted">
-        Manage your colour and background. These settings affect all the Samec accounts on this browser.
+        Manage your colour and background. These settings affect all the Erkek accounts on this browser.
       </p>
       <div class="display-preview">
         <app-avatar [user]="sample" [link]="false" />
         <div>
-          <div><b>Samec</b> <span class="muted">&#64;samec · 1h</span></div>
+          <div><b>Erkek</b> <span class="muted">&#64;erkek · 1h</span></div>
           <p>
-            At the heart of Samec are short messages called posts — just like this one — which can include
+            At the heart of Erkek are short messages called posts — just like this one — which can include
             <span class="accent">#hashtags</span> and <span class="accent">&#64;mentions</span>.
           </p>
         </div>
@@ -404,7 +404,7 @@ export class DisplaySettings {
     { id: 'dim', label: 'Dim' },
     { id: 'dark', label: 'Lights out' },
   ];
-  protected readonly sample = { id: 'samec', username: 'samec', name: 'Samec' };
+  protected readonly sample = { id: 'erkek', username: 'erkek', name: 'Erkek' };
   protected readonly current = computed(() => this.theme.theme());
 
   protected pick(t: DisplayTheme): void {

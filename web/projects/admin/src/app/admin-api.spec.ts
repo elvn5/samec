@@ -1,4 +1,4 @@
-import { AdminColumn } from '@samec/shared';
+import { AdminColumn } from '@erkek/shared';
 import { formatCell, inputKind, toApiValue } from './admin-api';
 
 const col = (type: string, extra: Partial<AdminColumn> = {}): AdminColumn => ({

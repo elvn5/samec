@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Restores a dump into the configured database (DESTRUCTIVE: replaces existing objects).
-#   docker compose exec backup restore.sh /backups/samec_20260101T030000Z.dump
+#   docker compose exec backup restore.sh /backups/erkek_20260101T030000Z.dump
 #   docker compose exec backup restore.sh --list            # show available dumps
 #   docker compose exec backup restore.sh remote:<file>     # fetch from RCLONE_REMOTE first
 set -euo pipefail

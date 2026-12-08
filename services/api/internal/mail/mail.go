@@ -19,7 +19,7 @@ import (
 	"strconv"
 	"time"
 
-	"samec/api/internal/config"
+	"erkek/api/internal/config"
 )
 
 type Message struct {

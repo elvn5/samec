@@ -12,11 +12,11 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"samec/api/internal/auth"
-	"samec/api/internal/config"
-	"samec/api/internal/mail"
-	"samec/api/internal/store"
-	"samec/api/internal/testdb"
+	"erkek/api/internal/auth"
+	"erkek/api/internal/config"
+	"erkek/api/internal/mail"
+	"erkek/api/internal/store"
+	"erkek/api/internal/testdb"
 )
 
 func TestMain(m *testing.M) { testdb.Main(m) }

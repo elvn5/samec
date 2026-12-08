@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	"samec/api/internal/store"
-	"samec/api/internal/testdb"
+	"erkek/api/internal/store"
+	"erkek/api/internal/testdb"
 )
 
 func TestMain(m *testing.M) { testdb.Main(m) }

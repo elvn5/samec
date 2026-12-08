@@ -1,4 +1,4 @@
-rootProject.name = "samec-mobile"
+rootProject.name = "erkek-mobile"
 
 pluginManagement {
     repositories {

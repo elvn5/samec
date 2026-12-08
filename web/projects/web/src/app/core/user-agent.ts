@@ -1,7 +1,7 @@
-/** Short human label for a User-Agent string ("Chrome on Windows", "Samec app · Pixel 7, Android 15"). */
+/** Short human label for a User-Agent string ("Chrome on Windows", "Erkek app · Pixel 7, Android 15"). */
 export function describeUserAgent(ua: string): string {
   if (!ua) return 'Unknown device';
-  const app = /samec-mobile\/\S+\s*\(([^)]*)\)/.exec(ua);
+  const app = /erkek-mobile\/\S+\s*\(([^)]*)\)/.exec(ua);
   if (app) {
     const details = app[1]
       .split(';')
@@ -9,9 +9,9 @@ export function describeUserAgent(ua: string): string {
       .filter(Boolean)
       .reverse()
       .join(', ');
-    return details ? `Samec app · ${details}` : 'Samec app';
+    return details ? `Erkek app · ${details}` : 'Erkek app';
   }
-  if (/samec-mobile|ktor/i.test(ua)) return 'Samec app';
+  if (/erkek-mobile|ktor/i.test(ua)) return 'Erkek app';
   const browser = /Edg\//.test(ua)
     ? 'Edge'
     : /OPR\//.test(ua)

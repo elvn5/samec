@@ -12,12 +12,12 @@ import (
 
 	"github.com/gin-gonic/gin"
 
-	"samec/api/internal/auth"
-	"samec/api/internal/config"
-	"samec/api/internal/mail"
-	"samec/api/internal/notify"
-	"samec/api/internal/store"
-	"samec/api/openapi"
+	"erkek/api/internal/auth"
+	"erkek/api/internal/config"
+	"erkek/api/internal/mail"
+	"erkek/api/internal/notify"
+	"erkek/api/internal/store"
+	"erkek/api/openapi"
 )
 
 type Server struct {

@@ -9,5 +9,5 @@ export const API_BASE = new InjectionToken<string>('API_BASE', {
 /** Separate storage keys let the public site and the admin panel keep independent sessions. */
 export const AUTH_STORAGE_KEY = new InjectionToken<string>('AUTH_STORAGE_KEY', {
   providedIn: 'root',
-  factory: () => 'samec.auth',
+  factory: () => 'erkek.auth',
 });

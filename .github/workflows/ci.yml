@@ -23,12 +23,12 @@ jobs:
       postgres:
         image: postgres:17-alpine
         env:
-          POSTGRES_DB: samec
-          POSTGRES_USER: samec
-          POSTGRES_PASSWORD: samec
+          POSTGRES_DB: erkek
+          POSTGRES_USER: erkek
+          POSTGRES_PASSWORD: erkek
         ports: ["5432:5432"]
         options: >-
-          --health-cmd "pg_isready -U samec" --health-interval 5s --health-timeout 5s --health-retries 10
+          --health-cmd "pg_isready -U erkek" --health-interval 5s --health-timeout 5s --health-retries 10
     steps:
       - uses: actions/checkout@v5
       - uses: actions/setup-go@v6
@@ -43,12 +43,12 @@ jobs:
       - name: Unit + integration tests (real Postgres)
         env:
           # testdb creates a fresh, migrated database per test on this server.
-          TEST_DATABASE_URL: postgres://samec:samec@localhost:5432/samec?sslmode=disable
+          TEST_DATABASE_URL: postgres://erkek:erkek@localhost:5432/erkek?sslmode=disable
         run: go test -race -coverprofile=coverage.out ./...
       - name: Smoke test of the built binary (migrations, auth, refresh, admin API)
         env:
           APP_ENV: test
-          DATABASE_URL: postgres://samec:samec@localhost:5432/samec?sslmode=disable
+          DATABASE_URL: postgres://erkek:erkek@localhost:5432/erkek?sslmode=disable
           JWT_SECRET: ci-secret-ci-secret-ci-secret-ci-secret
           SERVICE_TOKEN: ci-service-token
           ADMIN_EMAIL: admin@example.com
