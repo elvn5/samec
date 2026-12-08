@@ -1,0 +1,13 @@
+# erkek production: stack Caddy on 127.0.0.1:8310 (CADDY_SITE_SCHEME=http://) routes by Host.
+erkek.io, admin.erkek.io {
+	import log
+	request_body {
+		max_size 2MB
+	}
+	import rp 127.0.0.1:8310
+}
+
+www.erkek.io {
+	import log
+	redir https://erkek.io{uri} 308
+}

@@ -182,6 +182,19 @@ Staging живёт на общем сервере `131.222.133.200` рядом �
 
 Пароль админа: `ssh root@131.222.133.200 "grep ^ADMIN_ /opt/samec-staging/.env"`.
 
+### Текущий production
+
+Production живёт на том же сервере `131.222.133.200`, отдельным стеком со своей базой и секретами:
+
+* каталог `/opt/erkek`, compose-проект `erkek`, секреты в `/opt/erkek/.env` (сгенерированы на сервере);
+* Caddy стека слушает только `127.0.0.1:8310`;
+* сайт edge-Caddy `/opt/edge/sites/erkek.caddy` (копия в `infra/edge/sites/erkek.caddy`), `www.erkek.io` редиректит на `erkek.io`;
+* адреса: https://erkek.io и https://admin.erkek.io (A-записи `@`, `www`, `admin` в Namecheap);
+* GitHub environment `production` деплоит только теги `v*.*.*`, ключ деплоя — отдельный (`github-actions erkek production` в `authorized_keys`);
+* почта (Resend) и Telegram-бот пока выключены: заполните `SMTP_*` и `TELEGRAM_*` в `/opt/erkek/.env` и выполните `docker compose --env-file .env --env-file .release up -d`.
+
+Пароль админа: `ssh root@131.222.133.200 "grep ^ADMIN_ /opt/erkek/.env"`.
+
 Образы публикуются в GHCR (`ghcr.io/<owner>/<repo>/{api,bot,web,admin,backup}`); сервер логинится одноразовым `GITHUB_TOKEN` во время деплоя.
 
 ## Бэкапы
