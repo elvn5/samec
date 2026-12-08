@@ -178,8 +178,10 @@ android {
 
 // A production build without a backend URL would ship an app that cannot connect.
 tasks.matching { it.name.startsWith("assembleProduction") || it.name.startsWith("bundleProduction") }.configureEach {
+    // Local copy: the configuration cache cannot serialize references to script-level vals.
+    val url = productionApiUrl
     doFirst {
-        check(productionApiUrl.startsWith("https://")) {
+        check(url.startsWith("https://")) {
             "Set the production API URL: -Papi.productionUrl=https://your-domain"
         }
     }
